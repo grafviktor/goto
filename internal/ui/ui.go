@@ -29,9 +29,9 @@ func Start(ctx context.Context, storage storage.HostStorage, appState *state.Sta
 	// There is no way to return error from Bubble Tea application,
 	// so we need to read error right from the model object to check
 	// if application closed with error or not.
-	if uiComponent.exitError != nil {
-		appState.Logger.Error("[UI] Application closed with error: %v", uiComponent.exitError)
-		return uiComponent.exitError
+	if err := uiComponent.exitError(); err != nil {
+		appState.Logger.Error("[UI] Application closed with error: %v", err)
+		return err
 	}
 
 	return nil
