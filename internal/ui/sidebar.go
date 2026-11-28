@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"strings"
 
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
 	// TODO: this should go to styles.go.
@@ -67,8 +66,6 @@ type sidebarModel struct {
 	appState           *state.State
 	viewMessageContent string
 	logger             iLogger
-	viewport           viewport.Model
-	ready              bool
 	exitError          error
 }
 
@@ -90,11 +87,6 @@ func (m *sidebarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg, tea.MouseMsg:
 		return m.handleInputEvent(msg)
-	case tea.WindowSizeMsg:
-		m.logger.Debug("[UI] Set root component size: %d %d", msg.Width, msg.Height)
-		m.appState.Width = msg.Width
-		m.appState.Height = msg.Height
-		m.updateViewPort(msg.Width, msg.Height)
 	case message.ViewHostEditOpen:
 		m.logger.Debug("[UI] Open host edit form")
 		m.appState.CurrentView = state.ViewEditItem
@@ -170,16 +162,7 @@ func (m *sidebarModel) View() tea.View {
 		content = m.modelSplitView.View()
 	}
 
-	// Wrap UI into the ViewPort
-	m.viewport.SetContent(content.Content)
-	viewPortContent := m.viewport.View()
-
-	view := tea.NewView(viewPortContent)
-	view.AltScreen = true
-	view.Cursor = content.Cursor
-	view.MouseMode = m.mouseMode()
-
-	return view
+	return content
 }
 
 func (m *sidebarModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -279,18 +262,6 @@ func (m *sidebarModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	cmds = append(cmds, cmd)
 
 	return tea.Batch(cmds...)
-}
-
-func (m *sidebarModel) updateViewPort(w, h int) tea.Model {
-	if !m.ready {
-		m.ready = true
-		m.viewport = viewport.New(viewport.WithWidth(m.appState.Width), viewport.WithHeight(m.appState.Height))
-	} else {
-		m.viewport.SetWidth(w)
-		m.viewport.SetHeight(h)
-	}
-
-	return m
 }
 
 func (m *sidebarModel) dispatchProcess(
@@ -481,21 +452,4 @@ func (m *sidebarModel) handleProcessError(msg message.RunProcessErrorOccurred) {
 	// m.clearSessionSplit()
 	m.viewMessageContent = errMsg
 	m.appState.CurrentView = state.ViewMessage
-}
-
-func (m *sidebarModel) mouseMode() tea.MouseMode {
-	if m.appState.MouseEnabled {
-		// Do not use MouseModeCellMotion, as it's buggy. For instance,
-		// If you press right mouse button, you will not be able to select
-		// text in ssh session until you restart the app. According to
-		// bubbletea, cell motion is better supported. See here:
-		// https://github.com/charmbracelet/bubbletea/blob/a23da80847e6fc928febc62114f761403ac5d2f1/tea.go#L290-L297
-		return tea.MouseModeCellMotion
-	}
-
-	if m.appState.CurrentView == state.ViewSSHSession {
-		return tea.MouseModeCellMotion
-	}
-
-	return tea.MouseModeNone
 }

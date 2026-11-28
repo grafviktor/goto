@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"testing"
 
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/samber/lo"
@@ -70,20 +69,15 @@ func TestUpdate_KeyMsg(t *testing.T) {
 
 func TestUpdate_WindowSizeMsg(t *testing.T) {
 	model := newMockModel()
-	require.Zero(t, model.appState.Width)
-	require.Zero(t, model.appState.Height)
-	require.False(t, model.ready)
 
 	model.Update(tea.WindowSizeMsg{
 		Width:  100,
 		Height: 50,
 	})
 
-	require.Equal(t, 100, model.appState.Width)
-	require.Equal(t, 50, model.appState.Height)
-	require.Equal(t, 100, model.viewport.Width())
-	require.Equal(t, 50, model.viewport.Height())
-	require.True(t, model.ready)
+	// The sidebar must not touch the app size, it belongs to the root model.
+	require.Zero(t, model.appState.Width)
+	require.Zero(t, model.appState.Height)
 }
 
 func TestDispatchProcess_SSH_connect(t *testing.T) {
@@ -386,8 +380,6 @@ func Test_view(t *testing.T) {
 	}
 
 	m := newMockModel()
-	// There will be no output without setting proper size of the viewport.
-	m.viewport = viewport.New(viewport.WithHeight(1))
 	m.modelGroupList = fakeModelFactory("mock group list")
 	m.modelHostList = fakeModelFactory("mock host list")
 	m.viewMessageContent = "mock message content"
@@ -429,7 +421,6 @@ func Test_view(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m.appState.CurrentView = tt.appState
-			m.viewport.SetWidth(len(tt.expected))
 			require.Equal(t, tt.expected, m.View().Content)
 		})
 	}
