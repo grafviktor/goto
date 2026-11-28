@@ -67,6 +67,7 @@ func New(_ context.Context, repo storage.HostStorage, appState *state.State, log
 
 	// Setup model styles.
 	model.Styles = styles.list
+	model.Styles.HelpStyle = styles.footer
 	model.Paginator.ActiveDot = styles.paginatorActiveDot
 	model.Paginator.InactiveDot = styles.paginatorInactiveDot
 	model.Help.Styles = styles.help
@@ -100,6 +101,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		h, v := m.styles.componentMargins.GetFrameSize()
 		m.SetSize(msg.Width-h, msg.Height-v)
+		m.Styles.HelpStyle = m.Styles.HelpStyle.MaxWidth(m.Width())
 		m.logger.Debug("[UI] Set group list size: %d %d", m.Width(), m.Height())
 		return m, nil
 	case tea.KeyPressMsg:

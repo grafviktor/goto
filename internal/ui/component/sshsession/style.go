@@ -7,13 +7,13 @@ import (
 )
 
 type styles struct {
-	statusLine lipgloss.Style
+	footer lipgloss.Style
 }
 
 func defaultStyles() styles {
 	theme := theme.Get().Styles.SSHSession
 
 	return styles{
-		statusLine: theme.StatusLine,
+		footer: theme.Footer,
 	}
 }

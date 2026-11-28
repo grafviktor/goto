@@ -167,6 +167,7 @@ type ListExtraStyles struct {
 	GroupHint         lipgloss.Style
 	Prompt            lipgloss.Style
 	FilterInput       lipgloss.Style
+	Footer            lipgloss.Style // Top border above key map to match the SSH session status line.
 	// These 2 paginator styles are string values.
 	PaginatorActiveDot   string
 	PaginatorInactiveDot string
@@ -188,6 +189,12 @@ func (t *Theme) listExtraStyles() ListExtraStyles {
 		Foreground(t.Colors.TextColorSelected1.toLipgloss())
 	s.FilterInput = lipgloss.NewStyle().
 		Foreground(t.Colors.TextColor.toLipgloss())
+
+	s.Footer = lipgloss.NewStyle().
+		Padding(0, 0, 0, 2).
+		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Border(lipgloss.NormalBorder(), true, false, false, false).
+		BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss())
 
 	// These 2 paginator styles are string values.
 	s.PaginatorActiveDot = lipgloss.NewStyle().
@@ -258,12 +265,12 @@ func (t *Theme) editFormStyles() EditForm {
 }
 
 type SSHSessionStyles struct {
-	StatusLine lipgloss.Style
+	Footer lipgloss.Style
 }
 
 func (t *Theme) sshSessionStyles() SSHSessionStyles {
 	return SSHSessionStyles{
-		StatusLine: lipgloss.NewStyle().
+		Footer: lipgloss.NewStyle().
 			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Border(lipgloss.NormalBorder(), true, false, false, false).
 			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),

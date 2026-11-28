@@ -172,7 +172,7 @@ func (m *Model) statusView() string {
 	gapSize = max(gapSize, 1)
 	status := lipgloss.JoinHorizontal(lipgloss.Top, m.statusLineText, strings.Repeat(" ", gapSize),
 		m.currentNotificationAreaText)
-	return m.styles.statusLine.Render(status)
+	return m.styles.footer.Render(status)
 }
 
 func (m *Model) SetStatus(status string) {

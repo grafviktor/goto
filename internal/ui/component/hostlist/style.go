@@ -32,13 +32,15 @@ type styles struct {
 	componentMargins lipgloss.Style
 	// Margins used when the list is shown beside an SSH session.
 	sessionSidebarMargins lipgloss.Style
+
+	// footer draws a border above the key shortcuts.
+	footer lipgloss.Style
 }
 
 func defaultStyles() styles {
 	themeSettings := theme.Get().Styles
 
 	return styles{
-		componentMargins:      lipgloss.NewStyle().Margin(1, 2, 1, 0), //nolint:mnd // magic numbers are OK for styles
 		sessionSidebarMargins: lipgloss.NewStyle().Margin(0, 1, 0, 0),
 		filterInput:           themeSettings.ListExtra.FilterInput,
 		groupAbbreviation:     themeSettings.ListExtra.GroupAbbreviation,
@@ -50,5 +52,6 @@ func defaultStyles() styles {
 		paginatorActiveDot:    themeSettings.ListExtra.PaginatorActiveDot,
 		paginatorInactiveDot:  themeSettings.ListExtra.PaginatorInactiveDot,
 		prompt:                themeSettings.ListExtra.Prompt,
+		footer:                themeSettings.ListExtra.Footer,
 	}
 }
