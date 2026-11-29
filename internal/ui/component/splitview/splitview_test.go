@@ -25,10 +25,10 @@ func TestView_DividerFollowsLastResizeMessage(t *testing.T) {
 	model := New(appState, &stubModel{"left"}, &stubModel{"right"})
 	model.Init()
 
-	require.Equal(t, 10, strings.Count(model.sessionSplitDivider(model.height), "│"))
+	require.Equal(t, 10, strings.Count(model.sessionSplitDivider(model.height), "\n")+1)
 
 	// The divider height comes from the last resize message, not from the app state.
 	model.Update(tea.WindowSizeMsg{Width: 60, Height: 5})
 
-	require.Equal(t, 5, strings.Count(model.sessionSplitDivider(model.height), "│"))
+	require.Equal(t, 5, strings.Count(model.sessionSplitDivider(model.height), "\n")+1)
 }

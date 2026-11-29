@@ -20,6 +20,7 @@ import (
 	hostModel "github.com/grafviktor/goto/internal/model/host"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/helpfit"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -177,6 +178,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		h, v := m.styles.componentMargins.GetFrameSize()
 		m.SetSize(msg.Width-h, msg.Height-v)
 		m.limitHelpWidth()
+		// SetSize paginated with the full help width. Paginate again with the limited one.
+		m.SetShowHelp(m.ShowHelp())
 		m.logger.Debug("[UI] Set host list size: %d %d", m.Width(), m.Height())
 		return m, nil
 	case msgHostSSHConfigLoadWait:
@@ -429,8 +432,7 @@ func (m *Model) limitHelpWidth() {
 	}
 
 	inner := max(width-m.Styles.HelpStyle.GetHorizontalFrameSize(), 1)
-
-	m.Help.SetWidth(inner)
+	helpfit.Fit(&m.Help, m.Model, inner)
 	m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
 }
 

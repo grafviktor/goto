@@ -19,7 +19,7 @@ import (
 const (
 	statusHeight                = 2
 	messageDisplayTime          = 2 * time.Second
-	defaultNotificationAreaText = "ctrl+b hosts"
+	defaultNotificationAreaText = "ctrl+b toggle sidebar"
 )
 
 type clearStatusMsg struct{}

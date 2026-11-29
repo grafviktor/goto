@@ -17,6 +17,7 @@ import (
 	"github.com/grafviktor/goto/internal/model/host"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/helpfit"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -101,9 +102,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		h, v := m.styles.componentMargins.GetFrameSize()
 		m.SetSize(msg.Width-h, msg.Height-v)
-		width := m.Width()
-		m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
-		m.logger.Debug("[UI] Set group list size: %d %d", width, m.Height())
+		m.limitHelpWidth()
+		// SetSize paginated with the full help width. Paginate again with the limited one.
+		m.SetShowHelp(m.ShowHelp())
+		m.logger.Debug("[UI] Set group list size: %d %d", m.Width(), m.Height())
 		return m, nil
 	case tea.KeyPressMsg:
 		cmd = m.handleKeyboardEvent(msg)
@@ -126,7 +128,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) View() tea.View {
+	// Keep the shortcut row on a single line. See limitHelpWidth.
+	m.limitHelpWidth()
 	return tea.NewView(m.styles.componentMargins.Render(m.Model.View()))
+}
+
+// limitHelpWidth makes the help component truncate shortcuts from the right-hand
+// side instead of wrapping them to a second row. The list sets the help width to the
+// full list width, but the help style has its own padding/border, so the real
+// content area is narrower.
+func (m *Model) limitHelpWidth() {
+	width := m.Width()
+	if width < 1 {
+		return
+	}
+
+	inner := max(width-m.Styles.HelpStyle.GetHorizontalFrameSize(), 1)
+	helpfit.Fit(&m.Help, m.Model, inner)
+	m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
 }
 
 func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {

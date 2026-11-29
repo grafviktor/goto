@@ -90,14 +90,22 @@ func (m *Model) View() tea.View {
 }
 
 func (m *Model) sessionSplitDivider(height int) string {
-	var divider string
 	if height < 1 {
-		divider = "│"
-	} else {
-		divider = strings.TrimRight(strings.Repeat("│\n", height), "\n")
+		return m.styles.divider.Render("│")
 	}
 
-	return m.styles.divider.Render(divider)
+	lines := make([]string, height)
+	for i := range lines {
+		lines[i] = "│"
+	}
+
+	// The sidebar footer border is drawn on the line above the last one (the session status line).
+	// Join the border with the divider there.
+	if junctionLine := height - 2; junctionLine >= 0 {
+		lines[junctionLine] = "┼"
+	}
+
+	return m.styles.divider.Render(strings.Join(lines, "\n"))
 }
 
 func sessionPaneWidths(total int) (int, int) {
