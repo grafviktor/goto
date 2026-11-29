@@ -3,12 +3,31 @@ package ui
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/splitview"
+	"github.com/grafviktor/goto/internal/ui/component/sshsession"
+	"github.com/grafviktor/goto/internal/ui/message"
+	"github.com/grafviktor/goto/internal/utils"
+)
+
+// layout defines which components are shown on the screen.
+type layout int
+
+const (
+	// layoutSidebar - the sidebar is shown in full screen. It is the default layout.
+	layoutSidebar layout = iota
+	// layoutSession - the embedded SSH session is shown in full screen.
+	layoutSession
+	// layoutSplit - the sidebar and the embedded SSH session are shown side by side.
+	layoutSplit
 )
 
 // New - creates the root UI model. The root model owns the sidebar and
@@ -31,11 +50,14 @@ func New(
 // MainModel is the root UI model. It wraps the sidebar, which contains the host list,
 // the group list, the host edit form and the message view.
 type MainModel struct {
-	sidebar  *sidebarModel
-	appState *state.State
-	logger   iLogger
-	viewport viewport.Model
-	ready    bool
+	sidebar   *sidebarModel
+	appState  *state.State
+	logger    iLogger
+	viewport  viewport.Model
+	ready     bool
+	layout    layout
+	session   *sshsession.Model
+	splitView *splitview.Model
 }
 
 func (m *MainModel) Init() tea.Cmd {
@@ -43,13 +65,43 @@ func (m *MainModel) Init() tea.Cmd {
 }
 
 func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if size, ok := msg.(tea.WindowSizeMsg); ok {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
 		// The root model is the only owner of the real terminal size. Children receive
 		// their own size via messages and must not write it to the app state.
-		m.logger.Debug("[UI] Set root component size: %d %d", size.Width, size.Height)
-		m.appState.Width = size.Width
-		m.appState.Height = size.Height
-		m.updateViewPort(size.Width, size.Height)
+		m.logger.Debug("[UI] Set root component size: %d %d", msg.Width, msg.Height)
+		m.appState.Width = msg.Width
+		m.appState.Height = msg.Height
+		m.updateViewPort(msg.Width, msg.Height)
+	case message.RunProcessSSHConnect:
+		// The embedded terminal is owned by the root model. Without it, the sidebar runs an OS terminal.
+		if m.appState.EmbeddedTerminalEnabled {
+			m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v", msg.Host.Address, msg.Host.Title)
+			m.logger.Debug("[EXEC] Use embedded terminal for SSH connection")
+			m.closeSession()
+			return m, m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
+		}
+	case message.RunProcessSuccess:
+		if m.session != nil && msg.ProcessType == constant.ProcessTypeSSHConnect {
+			return m, m.handleSessionEnd(msg)
+		}
+	case message.RunProcessErrorOccurred:
+		if m.session != nil && msg.ProcessType == constant.ProcessTypeSSHConnect {
+			return m, m.handleSessionEnd(msg)
+		}
+	case tea.KeyPressMsg, tea.MouseMsg:
+		return m.handleInputEvent(msg)
+	}
+
+	return m, m.handleNonInputEvent(msg)
+}
+
+func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// Only the visible component receives input events.
+	if m.layout == layoutSession {
+		// Do not log msg. The key is forwarded to the session unchanged.
+		_, cmd := m.session.Update(msg)
+		return m, cmd
 	}
 
 	// The sidebar returns itself as the updated model. Ignore it, because
@@ -59,8 +111,42 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+func (m *MainModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
+	var cmds []tea.Cmd
+
+	_, cmd := m.sidebar.Update(msg)
+	cmds = append(cmds, cmd)
+
+	// The session receives non-input messages in the background as well. For instance,
+	// it needs the window size and the message which tells that the process has ended.
+	if m.session != nil {
+		_, cmd = m.session.Update(msg)
+		cmds = append(cmds, cmd)
+	}
+
+	return tea.Batch(cmds...)
+}
+
+// handleSessionEnd closes the finished session and lets the sidebar show the result.
+func (m *MainModel) handleSessionEnd(msg tea.Msg) tea.Cmd {
+	m.closeSession()
+
+	_, resizeCmd := m.sidebar.Update(tea.WindowSizeMsg{
+		Height: m.appState.Height,
+		Width:  m.appState.Width,
+	})
+	_, cmd := m.sidebar.Update(msg)
+
+	return tea.Batch(resizeCmd, cmd)
+}
+
 func (m *MainModel) View() tea.View {
-	content := m.sidebar.View()
+	var content tea.View
+	if m.layout == layoutSession {
+		content = m.session.View()
+	} else {
+		content = m.sidebar.View()
+	}
 
 	// Wrap UI into the ViewPort
 	m.viewport.SetContent(content.Content)
@@ -84,7 +170,7 @@ func (m *MainModel) mouseMode() tea.MouseMode {
 		return tea.MouseModeCellMotion
 	}
 
-	if m.appState.CurrentView == state.ViewSSHSession {
+	if m.layout == layoutSession {
 		return tea.MouseModeCellMotion
 	}
 
@@ -101,6 +187,59 @@ func (m *MainModel) updateViewPort(w, h int) tea.Model {
 	}
 
 	return m
+}
+
+func (m *MainModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
+	process := utils.BuildProcess(msg.Host.CmdSSHConnect())
+	m.logger.Info("[EXEC] Run process: %q", process.String())
+	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
+
+	sshSession, err := sshsession.New(m.appState.Width, m.appState.Height, m.logger, commandAndArgs...)
+	if err != nil {
+		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)
+		return message.TeaCmd(message.RunProcessErrorOccurred{
+			ProcessType: constant.ProcessTypeSSHConnect,
+			StdOut:      "",
+			StdErr:      err.Error(),
+		})
+	}
+
+	// m.closeSSHSession()
+	// m.clearSessionSplit()
+
+	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
+	sshSession.SetStatus(statusText)
+	m.session = &sshSession
+	m.layout = layoutSession
+	m.logger.Info("[EXEC] Open the embedded SSH session.")
+	return m.session.Init()
+}
+
+func (m *MainModel) formatSessionStatus(group, host, alias string) string {
+	var sb strings.Builder
+	if !utils.StringEmpty(&group) {
+		fmt.Fprintf(&sb, "Group: %s • ", group)
+	}
+
+	fmt.Fprintf(&sb, "Host: %s", host)
+
+	if host != alias {
+		fmt.Fprintf(&sb, " • Alias: %s", alias)
+	}
+
+	return sb.String()
+}
+
+// closeSession stops the embedded SSH session, if there is one, and returns to the sidebar layout.
+func (m *MainModel) closeSession() {
+	if m.session == nil {
+		return
+	}
+
+	m.logger.Debug("[UI] Close the embedded SSH session")
+	m.session.Close()
+	m.session = nil
+	m.layout = layoutSidebar
 }
 
 // exitError returns an error which closed the application, if any.

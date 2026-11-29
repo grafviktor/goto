@@ -87,11 +87,6 @@ func TestDispatchProcess_SSH_connect(t *testing.T) {
 		expectedMsgName  string
 	}{
 		{
-			name:             "Process SSH connect message with embedded terminal",
-			embeddedTerminal: true,
-			expectedMsgName:  "OutputMsg",
-		},
-		{
 			name:             "Process SSH connect message with OS terminal",
 			embeddedTerminal: false,
 			expectedMsgName:  "execMsg",
@@ -384,7 +379,6 @@ func Test_view(t *testing.T) {
 	m.modelHostList = fakeModelFactory("mock host list")
 	m.viewMessageContent = "mock message content"
 	m.modelHostEdit = fakeModelFactory("mock host edit")
-	m.modelSSHSession = fakeModelFactory("mock ssh session")
 
 	tests := []struct {
 		name     string
@@ -411,11 +405,6 @@ func Test_view(t *testing.T) {
 			appState: state.ViewEditItem,
 			expected: "mock host edit",
 		},
-		{
-			name:     "View should return ssh session when app state is ViewSSHSession",
-			appState: state.ViewSSHSession,
-			expected: "mock ssh session",
-		},
 	}
 
 	for _, tt := range tests {
@@ -440,8 +429,6 @@ func Test_handleInputEvent(t *testing.T) {
 					return model.modelGroupList, nil
 				case "HostEdit":
 					return model.modelHostEdit, nil
-				case "SSHSession":
-					return model.modelSSHSession, nil
 				default:
 					t.Fatal("Wrong model name!")
 					return nil, nil
@@ -465,7 +452,6 @@ func Test_handleInputEvent(t *testing.T) {
 		model.modelHostList = fakeModelFactory("HostList", &model)
 		model.modelGroupList = fakeModelFactory("GroupList", &model)
 		model.modelHostEdit = fakeModelFactory("HostEdit", &model)
-		model.modelSSHSession = fakeModelFactory("SSHSession", &model)
 	}
 
 	// Only the active view receives an input event.
@@ -478,7 +464,6 @@ func Test_handleInputEvent(t *testing.T) {
 		hostList    string
 		groupList   string
 		hostEdit    string
-		ssh         string
 		wantView    state.View
 		wantMessage string
 	}{
@@ -507,14 +492,6 @@ func Test_handleInputEvent(t *testing.T) {
 			wantMessage: processOutput,
 		},
 		{
-			name:        "input on the ssh session is delivered only to the ssh session",
-			view:        state.ViewSSHSession,
-			msg:         tea.KeyPressMsg{},
-			ssh:         "SSHSession",
-			wantView:    state.ViewSSHSession,
-			wantMessage: processOutput,
-		},
-		{
 			name:        "input on the message view closes it and returns to the host list",
 			view:        state.ViewMessage,
 			msg:         tea.KeyPressMsg{},
@@ -533,7 +510,6 @@ func Test_handleInputEvent(t *testing.T) {
 			require.Equal(t, tt.hostList, model.modelHostList.View().Content)
 			require.Equal(t, tt.groupList, model.modelGroupList.View().Content)
 			require.Equal(t, tt.hostEdit, model.modelHostEdit.View().Content)
-			require.Equal(t, tt.ssh, model.modelSSHSession.View().Content)
 			require.Equal(t, tt.wantView, model.appState.CurrentView)
 			require.Equal(t, tt.wantMessage, model.viewMessageContent)
 		})
@@ -541,19 +517,12 @@ func Test_handleInputEvent(t *testing.T) {
 }
 
 func Test_handleInputEvent_CtrlC(t *testing.T) {
-	// Check that CTRL+C is not passed to bubbletea when we're in SSH session.
-	// This signal should be processed by the SSH session itself.
 	tests := []struct {
 		name        string
 		currentView state.View
-		sessionView tea.Model
 		wantCmd     tea.Cmd
 	}{{
-		name:        "Ctrl+C should be ignored when current view is ViewSSHSession",
-		currentView: state.ViewSSHSession,
-		wantCmd:     nil,
-	}, {
-		name:        "Ctrl+C should quit the application when current view is not ViewSSHSession",
+		name:        "Ctrl+C should quit the application when current view is the host list",
 		currentView: state.ViewHostList,
 		wantCmd:     tea.Quit,
 	}}
@@ -563,17 +532,10 @@ func Test_handleInputEvent_CtrlC(t *testing.T) {
 		Code: 'c',
 	}
 
-	var childModel tea.Model = modelFunc{
-		init:   func() tea.Cmd { return nil },
-		update: func(_ tea.Msg) (tea.Model, tea.Cmd) { return nil, nil },
-		view:   func() tea.View { return tea.NewView("") },
-	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			model := newMockModel()
 			model.appState.CurrentView = tt.currentView
-			model.modelSSHSession = childModel
 			_, cmd := model.Update(ctrlC)
 			if tt.wantCmd == nil {
 				require.Nil(t, cmd)
@@ -598,8 +560,6 @@ func Test_handleNonInputEvent(t *testing.T) {
 					return model.modelGroupList, nil
 				case "HostEdit":
 					return model.modelHostEdit, nil
-				case "SSHSession":
-					return model.modelSSHSession, nil
 				default:
 					t.Fatal("Wrong model name!")
 					return nil, nil
@@ -617,11 +577,10 @@ func Test_handleNonInputEvent(t *testing.T) {
 		model.modelHostList = fakeModelFactory("HostList", &model)
 		model.modelGroupList = fakeModelFactory("GroupList", &model)
 		model.modelHostEdit = fakeModelFactory("HostEdit", &model)
-		model.modelSSHSession = fakeModelFactory("SSHSession", &model)
 	}
 
 	// Every message is forwarded to the host list and the group list.
-	// The edit view and the SSH session receive it only when that view is active.
+	// The edit view receives it only when that view is active.
 	// An empty view means that child did not receive the message.
 	tests := []struct {
 		name      string
@@ -630,7 +589,6 @@ func Test_handleNonInputEvent(t *testing.T) {
 		hostList  string
 		groupList string
 		hostEdit  string
-		ssh       string
 	}{
 		{
 			name:      "a message on the host list is forwarded to both lists",
@@ -661,14 +619,6 @@ func Test_handleNonInputEvent(t *testing.T) {
 			groupList: "GroupList",
 			hostEdit:  "HostEdit",
 		},
-		{
-			name:      "the ssh session receives the message together with both lists",
-			view:      state.ViewSSHSession,
-			msg:       tea.WindowSizeMsg{},
-			hostList:  "HostList",
-			groupList: "GroupList",
-			ssh:       "SSHSession",
-		},
 	}
 
 	for _, tt := range tests {
@@ -681,7 +631,6 @@ func Test_handleNonInputEvent(t *testing.T) {
 			require.Equal(t, tt.hostList, model.modelHostList.View().Content)
 			require.Equal(t, tt.groupList, model.modelGroupList.View().Content)
 			require.Equal(t, tt.hostEdit, model.modelHostEdit.View().Content)
-			require.Equal(t, tt.ssh, model.modelSSHSession.View().Content)
 		})
 	}
 }

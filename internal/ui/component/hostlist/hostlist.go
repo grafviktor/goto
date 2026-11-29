@@ -432,7 +432,7 @@ func (m *Model) limitHelpWidth() {
 	inner := max(width-m.Styles.HelpStyle.GetHorizontalFrameSize(), 1)
 
 	m.Help.SetWidth(inner)
-	m.Styles.HelpStyle = m.Styles.HelpStyle.MaxWidth(width)
+	m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
 }
 
 func (m *Model) updateChildModel(msg tea.Msg) tea.Cmd {

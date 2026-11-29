@@ -17,14 +17,11 @@ import (
 	"github.com/grafviktor/goto/internal/ui/component/grouplist"
 	"github.com/grafviktor/goto/internal/ui/component/hostedit"
 	"github.com/grafviktor/goto/internal/ui/component/hostlist"
-	"github.com/grafviktor/goto/internal/ui/component/splitview"
-	"github.com/grafviktor/goto/internal/ui/component/sshsession"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
 
 const (
-	sessionHostListKey = "ctrl+b"
 	keySignalInterrupt = "ctrl+c"
 )
 
@@ -61,8 +58,6 @@ type sidebarModel struct {
 	modelHostList      tea.Model
 	modelGroupList     tea.Model
 	modelHostEdit      tea.Model
-	modelSSHSession    tea.Model
-	modelSplitView     tea.Model
 	appState           *state.State
 	viewMessageContent string
 	logger             iLogger
@@ -131,12 +126,6 @@ func (m *sidebarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.logger.Debug("[UI] Quit application with error")
 		m.exitError = msg.Err
 		return m, tea.Quit
-	case message.SessionHostListClose:
-		if m.appState.CurrentView == state.ViewHostListAndSSHSession {
-			m.logger.Debug("[UI] Close host list and exit split view")
-			m.appState.CurrentView = state.ViewSSHSession
-			return m, nil
-		}
 	}
 
 	viewCmds := m.handleNonInputEvent(msg)
@@ -156,50 +145,17 @@ func (m *sidebarModel) View() tea.View {
 		content = tea.NewView(m.viewMessageContent)
 	case state.ViewEditItem:
 		content = m.modelHostEdit.View()
-	case state.ViewSSHSession:
-		content = m.modelSSHSession.View()
-	case state.ViewHostListAndSSHSession:
-		content = m.modelSplitView.View()
 	}
 
 	return content
 }
 
 func (m *sidebarModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// Never log keystrokes while an SSH session is open.
-	if m.appState.CurrentView != state.ViewSSHSession {
-		if keyMsg, ok := msg.(tea.KeyPressMsg); ok {
-			m.logger.Debug("[UI] Keyboard event: '%v'", msg)
-			if keyMsg.Keystroke() == keySignalInterrupt {
-				m.logger.Debug("[UI] Receive Ctrl+C. Quit the application")
-				return m, tea.Quit
-			}
-		}
-	}
-
-	if m.appState.CurrentView == state.ViewHostListAndSSHSession {
-		if keyMsg, ok := msg.(tea.KeyPressMsg); ok {
-			m.logger.Debug("[UI] Keyboard event: '%v'", msg)
-			if m.appState.EmbeddedTerminalEnabled && keyMsg.Keystroke() == sessionHostListKey {
-				m.appState.CurrentView = state.ViewSSHSession
-				var cmd tea.Cmd
-				m.modelSSHSession, cmd = m.modelSSHSession.Update(tea.WindowSizeMsg{
-					Height: m.appState.Height,
-					Width:  m.appState.Width,
-				})
-				return m, cmd
-			}
-		}
-	}
-
-	if m.appState.CurrentView == state.ViewSSHSession {
-		if keyMsg, ok := msg.(tea.KeyPressMsg); ok {
-			m.logger.Debug("[UI] Keyboard event: '%v'", msg)
-			if m.appState.EmbeddedTerminalEnabled && keyMsg.Keystroke() == sessionHostListKey {
-				m.appState.CurrentView = state.ViewHostListAndSSHSession
-				m.modelSplitView = splitview.New(m.appState, m.modelHostList, m.modelSSHSession)
-				return m, m.modelSplitView.Init()
-			}
+	if keyMsg, ok := msg.(tea.KeyPressMsg); ok {
+		m.logger.Debug("[UI] Keyboard event: '%v'", msg)
+		if keyMsg.Keystroke() == keySignalInterrupt {
+			m.logger.Debug("[UI] Receive Ctrl+C. Quit the application")
+			return m, tea.Quit
 		}
 	}
 
@@ -220,10 +176,6 @@ func (m *sidebarModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.modelGroupList, cmd = m.modelGroupList.Update(msg)
 	case state.ViewEditItem:
 		m.modelHostEdit, cmd = m.modelHostEdit.Update(msg)
-	case state.ViewSSHSession:
-		// Do not log msg. The key is forwarded to the session unchanged.
-		m.modelSSHSession, cmd = m.modelSSHSession.Update(msg)
-		// return m.handleSessionInput(msg)
 	}
 
 	return m, cmd
@@ -233,20 +185,10 @@ func (m *sidebarModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
-	// TODO: Should be moved out from here or refactored (maybe put to switch block)
-	_, isResize := msg.(tea.WindowSizeMsg)
-	if isResize && m.appState.CurrentView == state.ViewHostListAndSSHSession {
-		m.modelSplitView, cmd = m.modelSplitView.Update(msg)
-		return cmd
-	}
-
 	//exhaustive:ignore // Other views will receive the message unconditionally below.
 	switch m.appState.CurrentView {
 	case state.ViewEditItem:
 		m.modelHostEdit, cmd = m.modelHostEdit.Update(msg)
-		cmds = append(cmds, cmd)
-	case state.ViewSSHSession:
-		m.modelSSHSession, cmd = m.modelSSHSession.Update(msg)
 		cmds = append(cmds, cmd)
 	}
 
@@ -331,54 +273,8 @@ func (m *sidebarModel) dispatchProcess(
 
 func (m *sidebarModel) dispatchProcessSSHConnect(msg message.RunProcessSSHConnect) tea.Cmd {
 	m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v", msg.Host.Address, msg.Host.Title)
-	if m.appState.EmbeddedTerminalEnabled {
-		m.logger.Debug("[EXEC] Use embedded terminal for SSH connection")
-		return m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
-	}
-
 	m.logger.Debug("[EXEC] Use OS terminal for SSH connection")
 	return m.dispatchProcessSSHConnectWithOsTerminal(msg)
-}
-
-func (m *sidebarModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
-	process := utils.BuildProcess(msg.Host.CmdSSHConnect())
-	m.logger.Info("[EXEC] Run process: %q", process.String())
-	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
-
-	sshSession, err := sshsession.New(m.appState.Width, m.appState.Height, m.logger, commandAndArgs...)
-	if err != nil {
-		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)
-		return message.TeaCmd(message.RunProcessErrorOccurred{
-			ProcessType: constant.ProcessTypeSSHConnect,
-			StdOut:      "",
-			StdErr:      err.Error(),
-		})
-	}
-
-	// m.closeSSHSession()
-	// m.clearSessionSplit()
-
-	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
-	sshSession.SetStatus(statusText)
-	m.modelSSHSession = &sshSession
-	m.appState.CurrentView = state.ViewSSHSession
-	m.logger.Info("[EXEC] Open the embedded SSH session.")
-	return m.modelSSHSession.Init()
-}
-
-func (m *sidebarModel) formatSessionStatus(group, host, alias string) string {
-	var sb strings.Builder
-	if !utils.StringEmpty(&group) {
-		fmt.Fprintf(&sb, "Group: %s • ", group)
-	}
-
-	fmt.Fprintf(&sb, "Host: %s", host)
-
-	if host != alias {
-		fmt.Fprintf(&sb, " • Alias: %s", alias)
-	}
-
-	return sb.String()
 }
 
 func (m *sidebarModel) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
