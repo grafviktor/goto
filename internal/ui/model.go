@@ -91,10 +91,13 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.session != nil && msg.ProcessType == constant.ProcessTypeSSHConnect {
 			return m, m.handleSessionEnd(msg)
 		}
-	case message.SessionHostListClose:
+	case message.ViewHostEditOpen:
+		// The edit form sizes its viewport from the app state when it is created, which is the full
+		// width of the terminal. Once the form is rendered, send the terminal size again,
+		// so the split view resizes the form to the width of the sidebar.
 		if m.layout == layoutSplit {
-			m.logger.Debug("[UI] Close host list and exit split view")
-			return m, m.closeSplit()
+			resizeCmd := message.TeaCmd(tea.WindowSizeMsg{Height: m.appState.Height, Width: m.appState.Width})
+			return m, tea.Batch(m.handleNonInputEvent(msg), resizeCmd)
 		}
 	case tea.KeyPressMsg, tea.MouseMsg:
 		return m.handleInputEvent(msg)
@@ -122,11 +125,6 @@ func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	// In the split layout, the sidebar consumes all input events until it is closed.
 	if m.layout == layoutSplit {
-		if isKey && keyMsg.Keystroke() == keySignalInterrupt {
-			m.logger.Debug("[UI] Ignore Ctrl+C while the sidebar is shown beside an SSH session.")
-			return m, nil
-		}
-
 		// The split view forwards input events to the sidebar only.
 		_, cmd := m.splitView.Update(msg)
 		return m, cmd
@@ -179,7 +177,6 @@ func (m *MainModel) openSplit() tea.Cmd {
 	m.logger.Debug("[UI] Show the sidebar beside the SSH session")
 	m.splitView = splitview.New(m.appState, m.sidebar, m.session)
 	m.session.Blur()
-	m.sidebar.SetSessionSidebar(true)
 	m.layout = layoutSplit
 
 	return m.splitView.Init()
@@ -190,7 +187,6 @@ func (m *MainModel) closeSplit() tea.Cmd {
 	m.logger.Debug("[UI] Hide the sidebar beside the SSH session")
 	m.splitView = nil
 	m.session.Focus()
-	m.sidebar.SetSessionSidebar(false)
 	m.layout = layoutSession
 
 	fullSize := tea.WindowSizeMsg{
@@ -270,9 +266,6 @@ func (m *MainModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.Ru
 		})
 	}
 
-	// m.closeSSHSession()
-	// m.clearSessionSplit()
-
 	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
 	sshSession.SetStatus(statusText)
 	m.session = &sshSession
@@ -306,7 +299,6 @@ func (m *MainModel) closeSession() {
 	m.session.Close()
 	m.session = nil
 	m.splitView = nil
-	m.sidebar.SetSessionSidebar(false)
 	m.layout = layoutSidebar
 }
 

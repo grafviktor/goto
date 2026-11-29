@@ -889,6 +889,22 @@ func Test_handleKeyboardEvent_clearFilter(t *testing.T) {
 	require.Equal(t, "Mock Host 2", model.SelectedItem().(ListItemHost).Title())
 }
 
+// In this test we check that when the user presses "q" in the host list, the app asks whether
+// it should close, and that "Y" confirms and quits.
+func Test_HandleKeyboardEvent_Q(t *testing.T) {
+	// If press "q", the app should ask the user whether it wants to close the program.
+	model := newMockModel(false)
+	model.Init()
+
+	_, cmd := model.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	require.Nil(t, cmd)
+	require.Equal(t, modeCloseApp, model.mode)
+	require.Equal(t, "close app? (y/N)", utils.StripStyles(model.Title))
+
+	_, cmd = model.Update(tea.KeyPressMsg{Code: 'Y', Text: "Y"})
+	require.IsType(t, tea.QuitMsg{}, cmd())
+}
+
 func Test_handleKeyboardEvent_selectGroup(t *testing.T) {
 	model := newMockModel(false)
 	model.Init()

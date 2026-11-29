@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/stretchr/testify/require"
 
@@ -20,6 +21,8 @@ import (
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
+// In this test we check that the root model returns itself from Update, not the sidebar,
+// because the program must keep the root model.
 func TestMainModel_Update_ReturnsRootModel(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 
@@ -29,6 +32,8 @@ func TestMainModel_Update_ReturnsRootModel(t *testing.T) {
 	require.Same(t, &model, updated)
 }
 
+// In this test we check that a window size message updates the app state size and sizes
+// the viewport, and that the next message resizes the existing viewport.
 func TestMainModel_Update_WindowSizeMsg(t *testing.T) {
 	appState := MockAppState()
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
@@ -52,6 +57,8 @@ func TestMainModel_Update_WindowSizeMsg(t *testing.T) {
 	require.Equal(t, 40, model.viewport.Height())
 }
 
+// In this test we check that the root view renders the sidebar content inside the viewport
+// and enables the alternative screen.
 func TestMainModel_View(t *testing.T) {
 	const expectedContent = "mock host list"
 
@@ -73,6 +80,8 @@ func TestMainModel_View(t *testing.T) {
 	require.True(t, view.AltScreen)
 }
 
+// In this test we check the mouse mode: it is enabled when the setting is on, and also
+// when the session is shown in full screen, otherwise it is off.
 func TestMainModel_mouseMode(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -121,6 +130,8 @@ func newMockSSHConnectMsg() message.RunProcessSSHConnect {
 	}
 }
 
+// In this test we check that connecting with the embedded terminal creates a session
+// and switches the layout to the full screen session.
 func TestMainModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
@@ -134,6 +145,8 @@ func TestMainModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 	require.Equal(t, layoutSession, model.layout)
 }
 
+// In this test we check who handles the SSH connect message: the root model opens the session
+// when the embedded terminal is enabled, otherwise the sidebar runs the OS terminal.
 func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -171,6 +184,8 @@ func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
 	}
 }
 
+// In this test we check that connecting to a host while a session is open closes the old
+// session and opens a new one.
 func TestMainModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
@@ -225,6 +240,8 @@ func newCountingModel(calls *int) tea.Model {
 	return m
 }
 
+// In this test we check that the root view shows the session in the session layout
+// and the sidebar in the sidebar layout.
 func TestMainModel_View_Session(t *testing.T) {
 	model := newMockModelWithSession(t)
 	var hostListCalls int
@@ -239,9 +256,13 @@ func TestMainModel_View_Session(t *testing.T) {
 	require.NotContains(t, model.View().Content, "mock session status")
 }
 
+// In this test we check which component receives keyboard and mouse events: the session
+// in the session layout, the sidebar in the sidebar layout.
 func TestMainModel_Update_InputEvent(t *testing.T) {
 	ctrlC := tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'c'}
 
+	// In this subtest we check that in the session layout keyboard and mouse events go to the
+	// session only, and that Ctrl+C does not quit the application.
 	t.Run("The session consumes input, the sidebar does not receive it", func(t *testing.T) {
 		model := newMockModelWithSession(t)
 		var hostListCalls int
@@ -257,6 +278,8 @@ func TestMainModel_Update_InputEvent(t *testing.T) {
 		require.Zero(t, hostListCalls)
 	})
 
+	// In this subtest we check that in the sidebar layout events go to the sidebar,
+	// and that Ctrl+C quits the application.
 	t.Run("The sidebar consumes input when there is no session layout", func(t *testing.T) {
 		model := newMockModelWithSession(t)
 		var hostListCalls int
@@ -271,6 +294,8 @@ func TestMainModel_Update_InputEvent(t *testing.T) {
 	})
 }
 
+// In this test we check that the sidebar receives non-input messages, such as a window size,
+// even when the session is shown in full screen, and that the session stays open.
 func TestMainModel_Update_NonInputEvent(t *testing.T) {
 	model := newMockModelWithSession(t)
 	var hostListCalls int
@@ -284,6 +309,8 @@ func TestMainModel_Update_NonInputEvent(t *testing.T) {
 	require.Equal(t, layoutSession, model.layout)
 }
 
+// In this test we check that when the session ends, with success or with an error, the root
+// model closes it, returns to the sidebar layout and the sidebar shows the result.
 func TestMainModel_Update_SessionEnd(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -323,6 +350,8 @@ func TestMainModel_Update_SessionEnd(t *testing.T) {
 	}
 }
 
+// In this test we check that the end of another process, such as ssh-copy-id, does not close
+// the running session.
 func TestMainModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 
@@ -335,6 +364,8 @@ func TestMainModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 
 var ctrlB = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'b'}
 
+// In this test we check that ctrl+b shows the sidebar beside the session, and that
+// ctrl+b again returns to the full screen session.
 func TestMainModel_Update_ToggleSplit(t *testing.T) {
 	model := newMockModelWithSession(t)
 
@@ -350,7 +381,11 @@ func TestMainModel_Update_ToggleSplit(t *testing.T) {
 	require.NotNil(t, model.session)
 }
 
+// In this test we check that ctrl+b does not open the split layout when there is no session
+// or when the embedded terminal is disabled.
 func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
+	// In this subtest we check that without a session ctrl+b is not intercepted, so the sidebar
+	// receives it and the layout does not change.
 	t.Run("There is no session", func(t *testing.T) {
 		model := newMockModelWithSession(t)
 		model.closeSession()
@@ -364,6 +399,8 @@ func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
 		require.Equal(t, 1, hostListCalls)
 	})
 
+	// In this subtest we check that with the embedded terminal disabled ctrl+b does not open
+	// the split layout.
 	t.Run("The embedded terminal is disabled", func(t *testing.T) {
 		model := newMockModelWithSession(t)
 		model.appState.EmbeddedTerminalEnabled = false
@@ -375,6 +412,8 @@ func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
 	})
 }
 
+// In this test we check how the root model behaves in the split layout: view, input events,
+// Ctrl+C, other messages, resize, session end and connecting to another host.
 func TestMainModel_Update_Split(t *testing.T) {
 	setup := func(t *testing.T) (*MainModel, *int) {
 		model := newMockModelWithSession(t)
@@ -386,6 +425,7 @@ func TestMainModel_Update_Split(t *testing.T) {
 		return model, &hostListCalls
 	}
 
+	// In this subtest we check that the split view renders both the sidebar and the session.
 	t.Run("The view shows the sidebar and the session", func(t *testing.T) {
 		model, _ := setup(t)
 
@@ -395,6 +435,7 @@ func TestMainModel_Update_Split(t *testing.T) {
 		require.Contains(t, content, "mock session status")
 	})
 
+	// In this subtest we check that in the split layout keyboard and mouse events reach the sidebar.
 	t.Run("The sidebar consumes input events", func(t *testing.T) {
 		model, hostListCalls := setup(t)
 
@@ -405,15 +446,19 @@ func TestMainModel_Update_Split(t *testing.T) {
 		require.Equal(t, layoutSplit, model.layout)
 	})
 
-	t.Run("Ctrl+C is ignored", func(t *testing.T) {
-		model, hostListCalls := setup(t)
+	// In this subtest we check that Ctrl+C is not intercepted in the split layout and quits
+	// the application.
+	t.Run("Ctrl+C quits the application", func(t *testing.T) {
+		model, _ := setup(t)
 
 		_, cmd := model.Update(tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'c'})
 
-		require.Nil(t, cmd)
-		require.Zero(t, *hostListCalls)
+		require.NotNil(t, cmd)
+		require.Equal(t, tea.Quit(), cmd())
+		require.NotNil(t, model.session)
 	})
 
+	// In this subtest we check that a non-input message is delivered to the sidebar exactly once.
 	t.Run("Other messages are delivered to the sidebar once", func(t *testing.T) {
 		model, hostListCalls := setup(t)
 
@@ -422,6 +467,8 @@ func TestMainModel_Update_Split(t *testing.T) {
 		require.Equal(t, 1, *hostListCalls)
 	})
 
+	// In this subtest we check that a window size message keeps the full size in the app state,
+	// while the sidebar is resized by the split view.
 	t.Run("The root keeps the full size, the sidebar is resized", func(t *testing.T) {
 		model, hostListCalls := setup(t)
 
@@ -432,15 +479,8 @@ func TestMainModel_Update_Split(t *testing.T) {
 		require.Equal(t, 1, *hostListCalls)
 	})
 
-	t.Run("SessionHostListClose returns to the session", func(t *testing.T) {
-		model, _ := setup(t)
-
-		model.Update(message.SessionHostListClose{})
-
-		require.Equal(t, layoutSession, model.layout)
-		require.Nil(t, model.splitView)
-	})
-
+	// In this subtest we check that when the session ends in the split layout, the root closes it,
+	// drops the split view and shows the sidebar in full screen.
 	t.Run("The session end returns to the sidebar", func(t *testing.T) {
 		model, _ := setup(t)
 		session := model.session
@@ -453,6 +493,8 @@ func TestMainModel_Update_Split(t *testing.T) {
 		require.Equal(t, layoutSidebar, model.layout)
 	})
 
+	// In this subtest we check that connecting to another host from the split sidebar closes the
+	// old session and opens the new one in full screen.
 	t.Run("Connecting to another host opens the new session in full screen", func(t *testing.T) {
 		model, _ := setup(t)
 		previous := model.session
@@ -466,14 +508,104 @@ func TestMainModel_Update_Split(t *testing.T) {
 	})
 }
 
-func TestMainModel_Update_SessionHostListClose_OutsideSplit(t *testing.T) {
+// In this test we check that in the split layout the user can open the group list with "z",
+// select a group with Enter and return to the host list, while the session stays open.
+func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
 	model := newMockModelWithSession(t)
+	session := model.session
+	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	model.Update(ctrlB)
+	// Load hosts and groups, the commands of the session are not executed because they block.
+	hostListCmd := model.sidebar.modelHostList.Init()
+	var loaded []tea.Msg
+	testutils.CmdToMessage(hostListCmd, &loaded)
+	for _, msg := range loaded {
+		model.Update(msg)
+	}
+	model.sidebar.modelGroupList.Init()
+	model.appState.CurrentView = state.ViewHostList
 
-	model.Update(message.SessionHostListClose{})
+	// "z" opens the group list in the sidebar, the session stays open.
+	_, cmd := model.Update(tea.KeyPressMsg{Code: 'z'})
+	require.Equal(t, message.ViewGroupListOpen{}, cmd())
+	model.Update(message.ViewGroupListOpen{})
+	require.Equal(t, state.ViewGroupList, model.appState.CurrentView)
+	require.Equal(t, layoutSplit, model.layout)
 
-	require.Equal(t, layoutSession, model.layout)
+	// Enter selects the group and returns to the host list.
+	model.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	_, cmd = model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	var msgs []tea.Msg
+	testutils.CmdToMessage(cmd, &msgs)
+	require.Equal(t, []tea.Msg{
+		message.GroupSelect{Name: "Group 1"},
+		message.ViewGroupListClose{},
+	}, msgs)
+	for _, msg := range msgs {
+		model.Update(msg)
+	}
+
+	require.Equal(t, state.ViewHostList, model.appState.CurrentView)
+	require.Equal(t, layoutSplit, model.layout)
+	require.Same(t, session, model.session)
+	require.False(t, session.Closed())
 }
 
+// In this test we check that in the split layout pressing "q" on the host list asks whether
+// to close the application, any other key cancels, and "Y" quits.
+func TestMainModel_Update_Split_Quit(t *testing.T) {
+	model := newMockModelWithSession(t)
+	var loaded []tea.Msg
+	testutils.CmdToMessage(model.sidebar.modelHostList.Init(), &loaded)
+	for _, msg := range loaded {
+		model.Update(msg)
+	}
+	model.appState.CurrentView = state.ViewHostList
+	model.Update(ctrlB)
+
+	// "q" asks for confirmation.
+	_, cmd := model.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	require.Nil(t, cmd)
+	require.Equal(t, layoutSplit, model.layout)
+
+	// Any key but "y" cancels the question.
+	model.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
+	_, cmd = model.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	require.Nil(t, cmd)
+
+	// "Y" confirms the question.
+	_, cmd = model.Update(tea.KeyPressMsg{Code: 'Y', Text: "Y"})
+	require.NotNil(t, cmd)
+	require.Equal(t, tea.Quit(), cmd())
+}
+
+// In this test we check that in the split layout the user can open and close the host edit
+// form, that the form fits the left half of the screen and that the session stays open.
+func TestMainModel_Update_Split_EditHost(t *testing.T) {
+	model := newMockModelWithSession(t)
+	session := model.session
+	model.Update(ctrlB)
+
+	// Open the edit form from the sidebar.
+	model.Update(message.ViewHostEditOpen{HostID: 1})
+	require.Equal(t, state.ViewEditItem, model.appState.CurrentView)
+	require.Equal(t, layoutSplit, model.layout)
+
+	// The form is rendered and then the terminal size is sent by the command returned from the update.
+	model.View()
+	model.Update(tea.WindowSizeMsg{Width: model.appState.Width, Height: model.appState.Height})
+	// The form must fit the left half of the screen.
+	leftWidth := model.appState.Width / 2
+	require.LessOrEqual(t, lipgloss.Width(model.sidebar.View().Content), leftWidth)
+
+	model.Update(message.ViewHostEditClose{})
+
+	require.Equal(t, state.ViewHostList, model.appState.CurrentView)
+	require.Equal(t, layoutSplit, model.layout)
+	require.Same(t, session, model.session)
+}
+
+// In this test we check that the root model returns the error from the exit message.
 func TestMainModel_ExitError(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	require.NoError(t, model.exitError())

@@ -30,8 +30,6 @@ type styles struct {
 
 	// Margins for the whole UI component.
 	componentMargins lipgloss.Style
-	// Margins used when the list is shown beside an SSH session.
-	sessionSidebarMargins lipgloss.Style
 
 	// footer draws a border above the key shortcuts.
 	footer lipgloss.Style
@@ -41,17 +39,16 @@ func defaultStyles() styles {
 	themeSettings := theme.Get().Styles
 
 	return styles{
-		sessionSidebarMargins: lipgloss.NewStyle().Margin(0, 1, 0, 0),
-		filterInput:           themeSettings.ListExtra.FilterInput,
-		groupAbbreviation:     themeSettings.ListExtra.GroupAbbreviation,
-		groupHint:             themeSettings.ListExtra.GroupHint,
-		help:                  themeSettings.ListHelp,
-		list:                  themeSettings.List,
-		listDelegate:          themeSettings.ListDelegate,
-		listExtra:             themeSettings.ListExtra,
-		paginatorActiveDot:    themeSettings.ListExtra.PaginatorActiveDot,
-		paginatorInactiveDot:  themeSettings.ListExtra.PaginatorInactiveDot,
-		prompt:                themeSettings.ListExtra.Prompt,
-		footer:                themeSettings.ListExtra.Footer,
+		filterInput:          themeSettings.ListExtra.FilterInput,
+		groupAbbreviation:    themeSettings.ListExtra.GroupAbbreviation,
+		groupHint:            themeSettings.ListExtra.GroupHint,
+		help:                 themeSettings.ListHelp,
+		list:                 themeSettings.List,
+		listDelegate:         themeSettings.ListDelegate,
+		listExtra:            themeSettings.ListExtra,
+		paginatorActiveDot:   themeSettings.ListExtra.PaginatorActiveDot,
+		paginatorInactiveDot: themeSettings.ListExtra.PaginatorInactiveDot,
+		prompt:               themeSettings.ListExtra.Prompt,
+		footer:               themeSettings.ListExtra.Footer,
 	}
 }

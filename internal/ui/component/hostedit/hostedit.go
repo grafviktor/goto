@@ -445,6 +445,8 @@ func (m *EditModel) updateViewPort(msg tea.Msg) {
 		m.viewport.SetContent(m.inputsView())
 	} else if resizeMsg, ok := msg.(tea.WindowSizeMsg); ok {
 		m.viewport.SetWidth(resizeMsg.Width)
+		// Keep the help within the component width, otherwise it overflows when the form is narrow.
+		m.help.SetWidth(resizeMsg.Width - m.styles.keyMap.GetHorizontalFrameSize())
 		m.viewport.SetHeight(resizeMsg.Height - headerHeight - helpMenuHeight)
 		m.logger.Debug("[UI] Set edit host viewport size: %d %d", m.viewport.Width(), m.viewport.Height())
 	}

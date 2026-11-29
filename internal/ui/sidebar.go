@@ -133,13 +133,6 @@ func (m *sidebarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// SetSessionSidebar tells the sidebar that it is shown beside an embedded SSH session.
-func (m *sidebarModel) SetSessionSidebar(on bool) {
-	if hostList, ok := m.modelHostList.(*hostlist.Model); ok {
-		hostList.SetSessionSidebar(on)
-	}
-}
-
 func (m *sidebarModel) View() tea.View {
 	// Build UI
 	var content tea.View
@@ -334,7 +327,6 @@ func (m *sidebarModel) handleProcessSuccess(msg message.RunProcessSuccess) tea.C
 
 	if msg.ProcessType == constant.ProcessTypeSSHConnect {
 		m.logger.Debug("[EXEC] SSH connect process finished. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
-		// m.clearSessionSplit()
 		m.appState.CurrentView = state.ViewHostList
 	}
 
@@ -352,7 +344,6 @@ func (m *sidebarModel) handleProcessError(msg message.RunProcessErrorOccurred) {
 	// Use Debug method to log the error, as the error was
 	// already reported by run process module. Just duplicate here.
 	m.logger.Debug("[EXEC] External process error. %v", errMsg)
-	// m.clearSessionSplit()
 	m.viewMessageContent = errMsg
 	m.appState.CurrentView = state.ViewMessage
 }

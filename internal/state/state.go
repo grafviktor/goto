@@ -34,10 +34,6 @@ const (
 	ViewEditItem
 	// ViewMessage mode is active when there was an error when attempted to connect to a remote host.
 	ViewMessage
-	// ViewSSHSession mode is active when we are in the SSH session.
-	ViewSSHSession
-	// ViewHostListAndSSHSession mode is active when a sidebar component and SSH session are displayed side by side.
-	ViewHostListAndSSHSession
 )
 
 // Once - this interface is used to avoid sync.Once restrictions in unit-tests.
