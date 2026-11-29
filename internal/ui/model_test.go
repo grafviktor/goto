@@ -194,6 +194,7 @@ func newMockModelWithSession(t *testing.T) *MainModel {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
 	appState.Width, appState.Height = 80, 24
+	appState.Logger = &mocklogger.Logger{}
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
 	model.updateViewPort(appState.Width, appState.Height)
 
@@ -329,6 +330,147 @@ func TestMainModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 
 	require.NotNil(t, model.session)
 	require.False(t, model.session.Closed())
+	require.Equal(t, layoutSession, model.layout)
+}
+
+var ctrlB = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'b'}
+
+func TestMainModel_Update_ToggleSplit(t *testing.T) {
+	model := newMockModelWithSession(t)
+
+	model.Update(ctrlB)
+
+	require.Equal(t, layoutSplit, model.layout)
+	require.NotNil(t, model.splitView)
+
+	model.Update(ctrlB)
+
+	require.Equal(t, layoutSession, model.layout)
+	require.Nil(t, model.splitView)
+	require.NotNil(t, model.session)
+}
+
+func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
+	t.Run("There is no session", func(t *testing.T) {
+		model := newMockModelWithSession(t)
+		model.closeSession()
+		var hostListCalls int
+		model.sidebar.modelHostList = newCountingModel(&hostListCalls)
+
+		model.Update(ctrlB)
+
+		// The key belongs to the sidebar.
+		require.Equal(t, layoutSidebar, model.layout)
+		require.Equal(t, 1, hostListCalls)
+	})
+
+	t.Run("The embedded terminal is disabled", func(t *testing.T) {
+		model := newMockModelWithSession(t)
+		model.appState.EmbeddedTerminalEnabled = false
+
+		model.Update(ctrlB)
+
+		require.Equal(t, layoutSession, model.layout)
+		require.Nil(t, model.splitView)
+	})
+}
+
+func TestMainModel_Update_Split(t *testing.T) {
+	setup := func(t *testing.T) (*MainModel, *int) {
+		model := newMockModelWithSession(t)
+		var hostListCalls int
+		model.sidebar.modelHostList = newCountingModel(&hostListCalls)
+		model.Update(ctrlB)
+		hostListCalls = 0
+
+		return model, &hostListCalls
+	}
+
+	t.Run("The view shows the sidebar and the session", func(t *testing.T) {
+		model, _ := setup(t)
+
+		content := model.View().Content
+
+		require.Contains(t, content, "mock host list")
+		require.Contains(t, content, "mock session status")
+	})
+
+	t.Run("The sidebar consumes input events", func(t *testing.T) {
+		model, hostListCalls := setup(t)
+
+		model.Update(tea.KeyPressMsg{Code: 'a'})
+		model.Update(tea.MouseClickMsg{})
+
+		require.Equal(t, 2, *hostListCalls)
+		require.Equal(t, layoutSplit, model.layout)
+	})
+
+	t.Run("Ctrl+C is ignored", func(t *testing.T) {
+		model, hostListCalls := setup(t)
+
+		_, cmd := model.Update(tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'c'})
+
+		require.Nil(t, cmd)
+		require.Zero(t, *hostListCalls)
+	})
+
+	t.Run("Other messages are delivered to the sidebar once", func(t *testing.T) {
+		model, hostListCalls := setup(t)
+
+		model.Update(message.HostSelect{HostID: 1})
+
+		require.Equal(t, 1, *hostListCalls)
+	})
+
+	t.Run("The root keeps the full size, the sidebar is resized", func(t *testing.T) {
+		model, hostListCalls := setup(t)
+
+		model.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
+
+		require.Equal(t, 100, model.appState.Width)
+		require.Equal(t, 50, model.appState.Height)
+		require.Equal(t, 1, *hostListCalls)
+	})
+
+	t.Run("SessionHostListClose returns to the session", func(t *testing.T) {
+		model, _ := setup(t)
+
+		model.Update(message.SessionHostListClose{})
+
+		require.Equal(t, layoutSession, model.layout)
+		require.Nil(t, model.splitView)
+	})
+
+	t.Run("The session end returns to the sidebar", func(t *testing.T) {
+		model, _ := setup(t)
+		session := model.session
+
+		model.Update(message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect})
+
+		require.True(t, session.Closed())
+		require.Nil(t, model.session)
+		require.Nil(t, model.splitView)
+		require.Equal(t, layoutSidebar, model.layout)
+	})
+
+	t.Run("Connecting to another host opens the new session in full screen", func(t *testing.T) {
+		model, _ := setup(t)
+		previous := model.session
+
+		model.Update(newMockSSHConnectMsg())
+
+		require.True(t, previous.Closed())
+		require.NotSame(t, previous, model.session)
+		require.Nil(t, model.splitView)
+		require.Equal(t, layoutSession, model.layout)
+	})
+}
+
+func TestMainModel_Update_SessionHostListClose_OutsideSplit(t *testing.T) {
+	model := newMockModelWithSession(t)
+
+	model.Update(message.SessionHostListClose{})
+
 	require.Equal(t, layoutSession, model.layout)
 }
 

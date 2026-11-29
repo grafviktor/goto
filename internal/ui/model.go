@@ -18,6 +18,8 @@ import (
 	"github.com/grafviktor/goto/internal/utils"
 )
 
+const sessionHostListKey = "ctrl+b"
+
 // layout defines which components are shown on the screen.
 type layout int
 
@@ -89,6 +91,11 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.session != nil && msg.ProcessType == constant.ProcessTypeSSHConnect {
 			return m, m.handleSessionEnd(msg)
 		}
+	case message.SessionHostListClose:
+		if m.layout == layoutSplit {
+			m.logger.Debug("[UI] Close host list and exit split view")
+			return m, m.closeSplit()
+		}
 	case tea.KeyPressMsg, tea.MouseMsg:
 		return m.handleInputEvent(msg)
 	}
@@ -97,10 +104,31 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
+	keyMsg, isKey := msg.(tea.KeyPressMsg)
+	if isKey && m.appState.EmbeddedTerminalEnabled && m.session != nil && keyMsg.Keystroke() == sessionHostListKey {
+		if m.layout == layoutSplit {
+			return m, m.closeSplit()
+		}
+
+		return m, m.openSplit()
+	}
+
 	// Only the visible component receives input events.
 	if m.layout == layoutSession {
 		// Do not log msg. The key is forwarded to the session unchanged.
 		_, cmd := m.session.Update(msg)
+		return m, cmd
+	}
+
+	// In the split layout, the sidebar consumes all input events until it is closed.
+	if m.layout == layoutSplit {
+		if isKey && keyMsg.Keystroke() == keySignalInterrupt {
+			m.logger.Debug("[UI] Ignore Ctrl+C while the sidebar is shown beside an SSH session.")
+			return m, nil
+		}
+
+		// The split view forwards input events to the sidebar only.
+		_, cmd := m.splitView.Update(msg)
 		return m, cmd
 	}
 
@@ -112,6 +140,12 @@ func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *MainModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
+	// The split view resizes the sidebar and the session and forwards other messages to both of them.
+	if m.layout == layoutSplit {
+		_, cmd := m.splitView.Update(msg)
+		return cmd
+	}
+
 	var cmds []tea.Cmd
 
 	_, cmd := m.sidebar.Update(msg)
@@ -140,11 +174,43 @@ func (m *MainModel) handleSessionEnd(msg tea.Msg) tea.Cmd {
 	return tea.Batch(resizeCmd, cmd)
 }
 
+// openSplit shows the sidebar beside the session. The sidebar receives all input events until it is closed.
+func (m *MainModel) openSplit() tea.Cmd {
+	m.logger.Debug("[UI] Show the sidebar beside the SSH session")
+	m.splitView = splitview.New(m.appState, m.sidebar, m.session)
+	m.session.Blur()
+	m.sidebar.SetSessionSidebar(true)
+	m.layout = layoutSplit
+
+	return m.splitView.Init()
+}
+
+// closeSplit hides the sidebar and shows the session in full screen.
+func (m *MainModel) closeSplit() tea.Cmd {
+	m.logger.Debug("[UI] Hide the sidebar beside the SSH session")
+	m.splitView = nil
+	m.session.Focus()
+	m.sidebar.SetSessionSidebar(false)
+	m.layout = layoutSession
+
+	fullSize := tea.WindowSizeMsg{
+		Height: m.appState.Height,
+		Width:  m.appState.Width,
+	}
+	_, sidebarCmd := m.sidebar.Update(fullSize)
+	_, sessionCmd := m.session.Update(fullSize)
+
+	return tea.Batch(sidebarCmd, sessionCmd)
+}
+
 func (m *MainModel) View() tea.View {
 	var content tea.View
-	if m.layout == layoutSession {
+	switch m.layout {
+	case layoutSession:
 		content = m.session.View()
-	} else {
+	case layoutSplit:
+		content = m.splitView.View()
+	case layoutSidebar:
 		content = m.sidebar.View()
 	}
 
@@ -239,6 +305,8 @@ func (m *MainModel) closeSession() {
 	m.logger.Debug("[UI] Close the embedded SSH session")
 	m.session.Close()
 	m.session = nil
+	m.splitView = nil
+	m.sidebar.SetSessionSidebar(false)
 	m.layout = layoutSidebar
 }
 

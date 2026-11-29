@@ -133,6 +133,13 @@ func (m *sidebarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// SetSessionSidebar tells the sidebar that it is shown beside an embedded SSH session.
+func (m *sidebarModel) SetSessionSidebar(on bool) {
+	if hostList, ok := m.modelHostList.(*hostlist.Model); ok {
+		hostList.SetSessionSidebar(on)
+	}
+}
+
 func (m *sidebarModel) View() tea.View {
 	// Build UI
 	var content tea.View
