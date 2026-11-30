@@ -168,12 +168,12 @@ func (m *Model) View() tea.View {
 }
 
 func (m *Model) statusView() string {
-	// The footer padding takes space from the terminal width, so the gap must leave room for it.
+	// To calculate style paddings from both sides we use m.styles.footer.GetHorizontalFrameSize().
 	availableWidth := m.term.Width() - m.styles.footer.GetHorizontalFrameSize()
 	gapSize := availableWidth - lipgloss.Width(m.statusLineText) - lipgloss.Width(m.currentNotificationAreaText)
 	gapSize = max(gapSize, 1)
-	status := lipgloss.JoinHorizontal(lipgloss.Top, m.statusLineText, strings.Repeat(" ", gapSize),
-		m.currentNotificationAreaText)
+	gap := strings.Repeat(" ", gapSize)
+	status := lipgloss.JoinHorizontal(lipgloss.Top, m.statusLineText, gap, m.currentNotificationAreaText)
 	return m.styles.footer.Render(status)
 }
 

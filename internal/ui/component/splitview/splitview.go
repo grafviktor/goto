@@ -8,6 +8,11 @@ import (
 	"github.com/grafviktor/goto/internal/state"
 )
 
+const (
+	dividerSymbol  = "│"
+	junctionSymbol = "┼"
+)
+
 type iLogger interface {
 	Debug(format string, args ...any)
 	Info(format string, args ...any)
@@ -63,7 +68,7 @@ func (m *Model) resizeChildComponents(totalWidth, totalHeight int) tea.Cmd {
 	var cmds []tea.Cmd
 
 	m.height = totalHeight
-	leftWidth, rightWidth := sessionPaneWidths(totalWidth)
+	leftWidth, rightWidth := sessionPaneWidths(totalWidth, m.dividerWidth())
 	leftModelSizeMsg := tea.WindowSizeMsg{
 		Height: totalHeight,
 		Width:  leftWidth,
@@ -89,27 +94,35 @@ func (m *Model) View() tea.View {
 	return tea.NewView(lipgloss.JoinHorizontal(lipgloss.Top, left, divider, right))
 }
 
+// dividerWidth returns the width of the rendered divider. The panes must leave room for it,
+// otherwise the joined view becomes wider than the terminal and its right edge is clipped.
+func (m *Model) dividerWidth() int {
+	return lipgloss.Width(m.styles.divider.Render(dividerSymbol))
+}
+
 func (m *Model) sessionSplitDivider(height int) string {
 	if height < 1 {
-		return m.styles.divider.Render("│")
+		return m.styles.divider.Render(dividerSymbol)
 	}
 
 	lines := make([]string, height)
 	for i := range lines {
-		lines[i] = "│"
+		lines[i] = dividerSymbol
 	}
 
 	// The sidebar footer border is drawn on the line above the last one (the session status line).
 	// Join the border with the divider there.
 	if junctionLine := height - 2; junctionLine >= 0 {
-		lines[junctionLine] = "┼"
+		lines[junctionLine] = junctionSymbol
 	}
 
 	return m.styles.divider.Render(strings.Join(lines, "\n"))
 }
 
-func sessionPaneWidths(total int) (int, int) {
+// sessionPaneWidths splits the total width between the panes. The divider is
+// drawn between them, so its width is taken from the right pane.
+func sessionPaneWidths(total, dividerWidth int) (int, int) {
 	leftWidth := total / 2
-	rightWidth := total - leftWidth
+	rightWidth := max(total-leftWidth-dividerWidth, 0)
 	return leftWidth, rightWidth
 }
