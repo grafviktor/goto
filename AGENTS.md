@@ -1,0 +1,35 @@
+# Agent guidelines
+
+## General Principles ##
+
+* Implement the smallest reasonable solution that satisfies the requirements. Do not introduce abstractions for hypothetical future requirements.
+* Avoid unrelated refactoring, formatting changes, renaming, or restructuring. Only modify code necessary to implement the requested functionality.
+* When moving functionality between modules, preserve the existing implementation and coding patterns wherever possible. Minimize unrelated changes to make the diff easier to review.
+* If you discover a bug unrelated to the current task, do not attempt to fix it. Report it separately and leave the existing code unchanged.
+* Prefer simple, readable, and maintainable code over clever or overly abstract solutions.
+* Follow existing project conventions and patterns before introducing new ones.
+* Avoid unnecessary abstractions, interfaces, wrappers, and helper functions.
+* Do not introduce additional dependencies when the standard library or existing dependencies are sufficient.
+* Keep functions focused and reasonably small.
+* Avoid premature optimization.
+* Prefer explicit code over implicit behaviour.
+
+## Code rules
+
+* **Call each function once.** If a result is needed more than once, store it in a variable and reuse the variable.
+* **Name function results.** Assign function calls to variables instead of nesting them in expressions. A variable name shows the intent; an inline call does not.
+
+  ```go
+  // Good
+  headerHeight := lipgloss.Height(m.headerView())
+  helpMenuHeight := lipgloss.Height(m.helpView())
+  viewportHeight := height - headerHeight - helpMenuHeight
+
+  // Bad
+  viewportHeight := height - lipgloss.Height(m.headerView()) - lipgloss.Height(m.helpView())
+  ```
+
+## Testing ##
+
+* Each test must include comments explaining its purpose, the scenario being tested, and the expected behaviour. The comments must be concise and clear.
+* For tests that simulate user behaviour, explicitly document the exact sequence of user actions being performed and the expected outcome of each step.
