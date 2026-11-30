@@ -19,7 +19,7 @@ import (
 const (
 	statusHeight                = 2
 	messageDisplayTime          = 2 * time.Second
-	defaultNotificationAreaText = "ctrl+b toggle sidebar"
+	defaultNotificationAreaText = "ctrl+b sidebar"
 )
 
 type clearStatusMsg struct{}
@@ -168,7 +168,9 @@ func (m *Model) View() tea.View {
 }
 
 func (m *Model) statusView() string {
-	gapSize := m.term.Width() - lipgloss.Width(m.statusLineText) - lipgloss.Width(m.currentNotificationAreaText)
+	// The footer padding takes space from the terminal width, so the gap must leave room for it.
+	availableWidth := m.term.Width() - m.styles.footer.GetHorizontalFrameSize()
+	gapSize := availableWidth - lipgloss.Width(m.statusLineText) - lipgloss.Width(m.currentNotificationAreaText)
 	gapSize = max(gapSize, 1)
 	status := lipgloss.JoinHorizontal(lipgloss.Top, m.statusLineText, strings.Repeat(" ", gapSize),
 		m.currentNotificationAreaText)

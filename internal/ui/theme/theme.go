@@ -271,6 +271,7 @@ type SSHSessionStyles struct {
 func (t *Theme) sshSessionStyles() SSHSessionStyles {
 	return SSHSessionStyles{
 		Footer: lipgloss.NewStyle().
+			Padding(0, 1).
 			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Border(lipgloss.NormalBorder(), true, false, false, false).
 			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
