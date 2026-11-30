@@ -21,6 +21,7 @@ import (
 	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/helpfit"
 	"github.com/grafviktor/goto/internal/ui/component/input"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
@@ -128,6 +129,7 @@ type EditModel struct {
 	ready        bool
 	title        string
 	viewport     viewport.Model
+	width        int
 	debounceTag  int
 	styles       styles
 }
@@ -434,19 +436,21 @@ func (m *EditModel) focusedInputProcessKeyEvent(msg tea.Msg) tea.Cmd {
 }
 
 func (m *EditModel) updateViewPort(msg tea.Msg) {
-	headerHeight := lipgloss.Height(m.headerView())
-	helpMenuHeight := lipgloss.Height(m.helpView())
-
 	if !m.ready {
 		m.ready = true
+		m.width = m.appState.Width
+		headerHeight := lipgloss.Height(m.headerView())
+		helpMenuHeight := lipgloss.Height(m.helpView())
 		m.viewport = viewport.New(
 			viewport.WithWidth(m.appState.Width),
 			viewport.WithHeight(m.appState.Height-headerHeight-helpMenuHeight))
 		m.viewport.SetContent(m.inputsView())
 	} else if resizeMsg, ok := msg.(tea.WindowSizeMsg); ok {
+		// The help menu is cut to the component width, so its height depends on the width.
+		m.width = resizeMsg.Width
+		headerHeight := lipgloss.Height(m.headerView())
+		helpMenuHeight := lipgloss.Height(m.helpView())
 		m.viewport.SetWidth(resizeMsg.Width)
-		// Keep the help within the component width, otherwise it overflows when the form is narrow.
-		m.help.SetWidth(resizeMsg.Width - m.styles.keyMap.GetHorizontalFrameSize())
 		m.viewport.SetHeight(resizeMsg.Height - headerHeight - helpMenuHeight)
 		m.logger.Debug("[UI] Set edit host viewport size: %d %d", m.viewport.Width(), m.viewport.Height())
 	}
@@ -648,7 +652,15 @@ func (m *EditModel) headerView() string {
 }
 
 func (m *EditModel) helpView() string {
-	return m.styles.keyMap.Render(m.help.View(m.keyMap))
+	style := m.styles.keyMap
+	if m.width > 0 {
+		// Keep the shortcuts on a single row within the component width, hide those which do not fit.
+		// See also the same logic in the host list and the group list components.
+		helpfit.Fit(&m.help, m.keyMap, max(m.width-style.GetHorizontalFrameSize(), 1))
+		style = style.Width(m.width).MaxWidth(m.width)
+	}
+
+	return style.Render(m.help.View(m.keyMap))
 }
 
 func (m *EditModel) SetTitle(title string) {

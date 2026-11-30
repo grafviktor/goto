@@ -173,6 +173,16 @@ type ListExtraStyles struct {
 	PaginatorInactiveDot string
 }
 
+// keyMapFooterStyle draws a border above the key shortcuts. It's shared by the lists and the edit form,
+// so all screens look the same.
+func (t *Theme) keyMapFooterStyle() lipgloss.Style {
+	return lipgloss.NewStyle().
+		Padding(0, 0, 0, 2).
+		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Border(lipgloss.NormalBorder(), true, false, false, false).
+		BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss())
+}
+
 func (t *Theme) listExtraStyles() ListExtraStyles {
 	s := ListExtraStyles{}
 
@@ -190,11 +200,7 @@ func (t *Theme) listExtraStyles() ListExtraStyles {
 	s.FilterInput = lipgloss.NewStyle().
 		Foreground(t.Colors.TextColor.toLipgloss())
 
-	s.Footer = lipgloss.NewStyle().
-		Padding(0, 0, 0, 2).
-		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
-		Border(lipgloss.NormalBorder(), true, false, false, false).
-		BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss())
+	s.Footer = t.keyMapFooterStyle()
 
 	// These 2 paginator styles are string values.
 	s.PaginatorActiveDot = lipgloss.NewStyle().
@@ -248,9 +254,7 @@ type EditForm struct {
 func (t *Theme) editFormStyles() EditForm {
 	s := EditForm{}
 
-	s.KeyMap = lipgloss.NewStyle().
-		Foreground(t.Colors.TextColorReadonly.toLipgloss()).
-		Margin(2, 2, 1)
+	s.KeyMap = t.keyMapFooterStyle()
 	s.SelectedTitle = lipgloss.NewStyle().
 		BorderForeground(t.Colors.TextColorSelected2.toLipgloss()).
 		Foreground(t.Colors.TextColorSelected1.toLipgloss())
@@ -258,7 +262,7 @@ func (t *Theme) editFormStyles() EditForm {
 		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 		Foreground(t.Colors.TextColorTitle.toLipgloss()).
 		Padding(0, 1).
-		Margin(1, 2, 0)
+		Margin(0, 0, 0, 2)
 	s.TextReadonly = lipgloss.NewStyle().
 		Foreground(t.Colors.TextColorReadonly.toLipgloss())
 	return s
