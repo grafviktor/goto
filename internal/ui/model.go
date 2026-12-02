@@ -12,11 +12,19 @@ import (
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/sidebar"
 	"github.com/grafviktor/goto/internal/ui/component/splitview"
 	"github.com/grafviktor/goto/internal/ui/component/sshsession"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
+
+type iLogger interface {
+	Debug(format string, args ...any)
+	Info(format string, args ...any)
+	Warn(format string, args ...any)
+	Error(format string, args ...any)
+}
 
 const sessionHostListKey = "ctrl+b"
 
@@ -40,10 +48,10 @@ func New(
 	appState *state.State,
 	log iLogger,
 ) MainModel {
-	sidebar := newSidebar(ctx, storage, appState, log)
+	sidebarModel := sidebar.New(ctx, storage, appState, log)
 
 	return MainModel{
-		sidebar:  &sidebar,
+		sidebar:  &sidebarModel,
 		appState: appState,
 		logger:   log,
 	}
@@ -52,7 +60,7 @@ func New(
 // MainModel is the root UI model. It wraps the sidebar, which contains the host list,
 // the group list, the host edit form and the message view.
 type MainModel struct {
-	sidebar   *sidebarModel
+	sidebar   *sidebar.Model
 	appState  *state.State
 	logger    iLogger
 	viewport  viewport.Model
@@ -78,7 +86,8 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case message.RunProcessSSHConnect:
 		// The embedded terminal is owned by the root model. Without it, the sidebar runs an OS terminal.
 		if m.appState.EmbeddedTerminalEnabled {
-			m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v", msg.Host.Address, msg.Host.Title)
+			m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v",
+				msg.Host.Address, msg.Host.Title)
 			m.logger.Debug("[EXEC] Use embedded terminal for SSH connection")
 			m.closeSession()
 			return m, m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
@@ -304,5 +313,5 @@ func (m *MainModel) closeSession() {
 
 // exitError returns an error which closed the application, if any.
 func (m *MainModel) exitError() error {
-	return m.sidebar.exitError
+	return m.sidebar.ExitError()
 }

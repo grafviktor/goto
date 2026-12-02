@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafviktor/goto/internal/constant"
@@ -60,23 +62,13 @@ func TestMainModel_Update_WindowSizeMsg(t *testing.T) {
 // In this test we check that the root view renders the sidebar content inside the viewport
 // and enables the alternative screen.
 func TestMainModel_View(t *testing.T) {
-	const expectedContent = "mock host list"
-
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
-	model.sidebar.modelHostList = modelFunc{
-		init:   func() tea.Cmd { return nil },
-		update: func(_ tea.Msg) (tea.Model, tea.Cmd) { return nil, nil },
-		view:   func() tea.View { return tea.NewView(expectedContent) },
-	}
-	// There will be no output without setting proper size of the viewport.
-	// The first viewport is sized from the app state, see Update.
-	model.appState.Width = len(expectedContent)
-	model.appState.Height = 1
-	model.updateViewPort(len(expectedContent), 1)
+	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	loadSidebar(&model)
 
 	view := model.View()
 
-	require.Equal(t, expectedContent, view.Content)
+	require.Contains(t, view.Content, mockHostTitle)
 	require.True(t, view.AltScreen)
 }
 
@@ -211,7 +203,8 @@ func newMockModelWithSession(t *testing.T) *MainModel {
 	appState.Width, appState.Height = 80, 24
 	appState.Logger = &mocklogger.Logger{}
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
-	model.updateViewPort(appState.Width, appState.Height)
+	model.Update(tea.WindowSizeMsg{Width: appState.Width, Height: appState.Height})
+	loadSidebar(&model)
 
 	session, err := sshsession.New(appState.Width, appState.Height, &mocklogger.Logger{}, "sleep", "30")
 	require.NoError(t, err)
@@ -225,34 +218,49 @@ func newMockModelWithSession(t *testing.T) *MainModel {
 	return &model
 }
 
-// newCountingModel creates a model which counts the messages it receives.
-func newCountingModel(calls *int) tea.Model {
-	var m modelFunc
-	m = modelFunc{
-		init: func() tea.Cmd { return nil },
-		update: func(_ tea.Msg) (tea.Model, tea.Cmd) {
-			*calls++
-			return m, nil
-		},
-		view: func() tea.View { return tea.NewView("mock host list") },
-	}
+const mockHostTitle = "Mock Host 1"
 
-	return m
+// loadSidebar loads the hosts and the groups to the sidebar, as the application does on start,
+// and shows the host list.
+func loadSidebar(model *MainModel) {
+	var msgs []tea.Msg
+	testutils.CmdToMessage(model.Init(), &msgs)
+	// The commands of the processes are not executed because they block.
+	for _, msg := range msgs {
+		model.Update(msg)
+	}
+	// The loaded groups open the group list, return to the host list.
+	model.appState.CurrentView = state.ViewHostList
+}
+
+// countLogs returns how many times the logger received a message which contains the text.
+func countLogs(model *MainModel, text string) int {
+	logger, _ := model.logger.(*mocklogger.Logger)
+
+	return lo.CountBy(logger.Logs, func(log string) bool {
+		return strings.Contains(log, text)
+	})
+}
+
+// isGroupListOpenKey sends "z" to the model. The host list answers with the command which opens
+// the group list, so we can tell if the host list received the key.
+func isGroupListOpenKey(model *MainModel) bool {
+	_, cmd := model.Update(tea.KeyPressMsg{Code: 'z'})
+
+	return cmd != nil && cmd() == message.ViewGroupListOpen{}
 }
 
 // In this test we check that the root view shows the session in the session layout
 // and the sidebar in the sidebar layout.
 func TestMainModel_View_Session(t *testing.T) {
 	model := newMockModelWithSession(t)
-	var hostListCalls int
-	model.sidebar.modelHostList = newCountingModel(&hostListCalls)
 
 	require.Contains(t, model.View().Content, "mock session status")
-	require.NotContains(t, model.View().Content, "mock host list")
+	require.NotContains(t, model.View().Content, mockHostTitle)
 
 	model.layout = layoutSidebar
 
-	require.Contains(t, model.View().Content, "mock host list")
+	require.Contains(t, model.View().Content, mockHostTitle)
 	require.NotContains(t, model.View().Content, "mock session status")
 }
 
@@ -265,8 +273,6 @@ func TestMainModel_Update_InputEvent(t *testing.T) {
 	// session only, and that Ctrl+C does not quit the application.
 	t.Run("The session consumes input, the sidebar does not receive it", func(t *testing.T) {
 		model := newMockModelWithSession(t)
-		var hostListCalls int
-		model.sidebar.modelHostList = newCountingModel(&hostListCalls)
 
 		// Ctrl+C belongs to the session, it must not quit the application.
 		_, cmd := model.Update(ctrlC)
@@ -275,36 +281,32 @@ func TestMainModel_Update_InputEvent(t *testing.T) {
 		}
 		model.Update(tea.MouseClickMsg{})
 
-		require.Zero(t, hostListCalls)
+		// The key belongs to the session, the host list does not receive it.
+		require.False(t, isGroupListOpenKey(model))
 	})
 
 	// In this subtest we check that in the sidebar layout events go to the sidebar,
 	// and that Ctrl+C quits the application.
 	t.Run("The sidebar consumes input when there is no session layout", func(t *testing.T) {
 		model := newMockModelWithSession(t)
-		var hostListCalls int
-		model.sidebar.modelHostList = newCountingModel(&hostListCalls)
 		model.layout = layoutSidebar
 
-		model.Update(tea.KeyPressMsg{Code: 'a'})
-		require.Equal(t, 1, hostListCalls)
+		require.True(t, isGroupListOpenKey(model))
 
 		_, cmd := model.Update(ctrlC)
 		require.Equal(t, tea.Quit(), cmd())
 	})
 }
 
-// In this test we check that the sidebar receives non-input messages, such as a window size,
+// In this test we check that the sidebar receives non-input messages, such as a host selection,
 // even when the session is shown in full screen, and that the session stays open.
 func TestMainModel_Update_NonInputEvent(t *testing.T) {
 	model := newMockModelWithSession(t)
-	var hostListCalls int
-	model.sidebar.modelHostList = newCountingModel(&hostListCalls)
 
 	// The sidebar receives messages even when it is hidden.
-	model.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
+	model.Update(message.HostSelect{HostID: 2})
 
-	require.Equal(t, 1, hostListCalls)
+	require.Equal(t, 2, model.appState.Selected)
 	require.NotNil(t, model.session)
 	require.Equal(t, layoutSession, model.layout)
 }
@@ -345,7 +347,7 @@ func TestMainModel_Update_SessionEnd(t *testing.T) {
 			require.Nil(t, model.session)
 			require.Equal(t, layoutSidebar, model.layout)
 			require.Equal(t, tt.expectedView, model.appState.CurrentView)
-			require.Equal(t, tt.expectedText, model.sidebar.viewMessageContent)
+			require.Contains(t, model.sidebar.View().Content, tt.expectedText)
 		})
 	}
 }
@@ -389,14 +391,12 @@ func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
 	t.Run("There is no session", func(t *testing.T) {
 		model := newMockModelWithSession(t)
 		model.closeSession()
-		var hostListCalls int
-		model.sidebar.modelHostList = newCountingModel(&hostListCalls)
 
 		model.Update(ctrlB)
 
 		// The key belongs to the sidebar.
 		require.Equal(t, layoutSidebar, model.layout)
-		require.Equal(t, 1, hostListCalls)
+		require.Equal(t, 1, countLogs(model, "Keyboard event: 'ctrl+b'"))
 	})
 
 	// In this subtest we check that with the embedded terminal disabled ctrl+b does not open
@@ -415,41 +415,35 @@ func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
 // In this test we check how the root model behaves in the split layout: view, input events,
 // Ctrl+C, other messages, resize, session end and connecting to another host.
 func TestMainModel_Update_Split(t *testing.T) {
-	setup := func(t *testing.T) (*MainModel, *int) {
+	setup := func(t *testing.T) *MainModel {
 		model := newMockModelWithSession(t)
-		var hostListCalls int
-		model.sidebar.modelHostList = newCountingModel(&hostListCalls)
 		model.Update(ctrlB)
-		hostListCalls = 0
 
-		return model, &hostListCalls
+		return model
 	}
 
 	// In this subtest we check that the split view renders both the sidebar and the session.
 	t.Run("The view shows the sidebar and the session", func(t *testing.T) {
-		model, _ := setup(t)
+		model := setup(t)
 
 		content := model.View().Content
 
-		require.Contains(t, content, "mock host list")
+		require.Contains(t, content, mockHostTitle)
 		require.Contains(t, content, "mock session status")
 	})
 
-	// In this subtest we check that in the split layout keyboard and mouse events reach the sidebar.
+	// In this subtest we check that in the split layout keyboard events reach the sidebar.
 	t.Run("The sidebar consumes input events", func(t *testing.T) {
-		model, hostListCalls := setup(t)
+		model := setup(t)
 
-		model.Update(tea.KeyPressMsg{Code: 'a'})
-		model.Update(tea.MouseClickMsg{})
-
-		require.Equal(t, 2, *hostListCalls)
+		require.True(t, isGroupListOpenKey(model))
 		require.Equal(t, layoutSplit, model.layout)
 	})
 
 	// In this subtest we check that Ctrl+C is not intercepted in the split layout and quits
 	// the application.
 	t.Run("Ctrl+C quits the application", func(t *testing.T) {
-		model, _ := setup(t)
+		model := setup(t)
 
 		_, cmd := model.Update(tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'c'})
 
@@ -460,29 +454,29 @@ func TestMainModel_Update_Split(t *testing.T) {
 
 	// In this subtest we check that a non-input message is delivered to the sidebar exactly once.
 	t.Run("Other messages are delivered to the sidebar once", func(t *testing.T) {
-		model, hostListCalls := setup(t)
+		model := setup(t)
 
-		model.Update(message.HostSelect{HostID: 1})
+		model.Update(message.HostSelect{HostID: 7})
 
-		require.Equal(t, 1, *hostListCalls)
+		require.Equal(t, 1, countLogs(model, "Active host id: 7"))
 	})
 
 	// In this subtest we check that a window size message keeps the full size in the app state,
 	// while the sidebar is resized by the split view.
 	t.Run("The root keeps the full size, the sidebar is resized", func(t *testing.T) {
-		model, hostListCalls := setup(t)
+		model := setup(t)
 
 		model.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
 
 		require.Equal(t, 100, model.appState.Width)
 		require.Equal(t, 50, model.appState.Height)
-		require.Equal(t, 1, *hostListCalls)
+		require.LessOrEqual(t, lipgloss.Width(model.sidebar.View().Content), 100/2)
 	})
 
 	// In this subtest we check that when the session ends in the split layout, the root closes it,
 	// drops the split view and shows the sidebar in full screen.
 	t.Run("The session end returns to the sidebar", func(t *testing.T) {
-		model, _ := setup(t)
+		model := setup(t)
 		session := model.session
 
 		model.Update(message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect})
@@ -496,7 +490,7 @@ func TestMainModel_Update_Split(t *testing.T) {
 	// In this subtest we check that connecting to another host from the split sidebar closes the
 	// old session and opens the new one in full screen.
 	t.Run("Connecting to another host opens the new session in full screen", func(t *testing.T) {
-		model, _ := setup(t)
+		model := setup(t)
 		previous := model.session
 
 		model.Update(newMockSSHConnectMsg())
@@ -515,16 +509,6 @@ func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
 	session := model.session
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	model.Update(ctrlB)
-	// Load hosts and groups, the commands of the session are not executed because they block.
-	hostListCmd := model.sidebar.modelHostList.Init()
-	var loaded []tea.Msg
-	testutils.CmdToMessage(hostListCmd, &loaded)
-	for _, msg := range loaded {
-		model.Update(msg)
-	}
-	model.sidebar.modelGroupList.Init()
-	model.appState.CurrentView = state.ViewHostList
-
 	// "z" opens the group list in the sidebar, the session stays open.
 	_, cmd := model.Update(tea.KeyPressMsg{Code: 'z'})
 	require.Equal(t, message.ViewGroupListOpen{}, cmd())
@@ -555,12 +539,6 @@ func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
 // to close the application, any other key cancels, and "Y" quits.
 func TestMainModel_Update_Split_Quit(t *testing.T) {
 	model := newMockModelWithSession(t)
-	var loaded []tea.Msg
-	testutils.CmdToMessage(model.sidebar.modelHostList.Init(), &loaded)
-	for _, msg := range loaded {
-		model.Update(msg)
-	}
-	model.appState.CurrentView = state.ViewHostList
 	model.Update(ctrlB)
 
 	// "q" asks for confirmation.
@@ -612,4 +590,8 @@ func TestMainModel_ExitError(t *testing.T) {
 
 	model.Update(message.ExitWithError{Err: errors.New("mock error")})
 	require.EqualError(t, model.exitError(), "mock error")
+}
+
+func MockAppState() *state.State {
+	return &state.State{}
 }

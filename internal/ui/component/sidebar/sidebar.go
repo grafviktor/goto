@@ -1,4 +1,4 @@
-package ui
+package sidebar
 
 import (
 	"context"
@@ -32,15 +32,13 @@ type iLogger interface {
 	Error(format string, args ...any)
 }
 
-// newSidebar - creates a parent module for other component and preserves state which
-// can be propagated to other subcomponents.
-func newSidebar(
+func New(
 	ctx context.Context,
 	storage storage.HostStorage,
 	appState *state.State,
 	log iLogger,
-) sidebarModel {
-	m := sidebarModel{
+) Model {
+	m := Model{
 		modelHostList:  hostlist.New(ctx, storage, appState, log),
 		modelGroupList: grouplist.New(ctx, storage, appState, log),
 		appContext:     ctx,
@@ -52,7 +50,7 @@ func newSidebar(
 	return m
 }
 
-type sidebarModel struct {
+type Model struct {
 	appContext         context.Context
 	hostStorage        storage.HostStorage
 	modelHostList      tea.Model
@@ -64,7 +62,11 @@ type sidebarModel struct {
 	exitError          error
 }
 
-func (m *sidebarModel) Init() tea.Cmd {
+func (m *Model) ExitError() error {
+	return m.exitError
+}
+
+func (m *Model) Init() tea.Cmd {
 	m.logger.Debug("[UI] Render main view")
 	return tea.Batch(
 		// Loads hosts from DB
@@ -74,8 +76,7 @@ func (m *sidebarModel) Init() tea.Cmd {
 	)
 }
 
-//nolint:funlen
-func (m *sidebarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
@@ -133,7 +134,7 @@ func (m *sidebarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-func (m *sidebarModel) View() tea.View {
+func (m *Model) View() tea.View {
 	// Build UI
 	var content tea.View
 	switch m.appState.CurrentView {
@@ -150,7 +151,7 @@ func (m *sidebarModel) View() tea.View {
 	return content
 }
 
-func (m *sidebarModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if keyMsg, ok := msg.(tea.KeyPressMsg); ok {
 		m.logger.Debug("[UI] Keyboard event: '%v'", msg)
 		if keyMsg.Keystroke() == keySignalInterrupt {
@@ -181,13 +182,12 @@ func (m *sidebarModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m *sidebarModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
+func (m *Model) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
 	//exhaustive:ignore // Other views will receive the message unconditionally below.
-	switch m.appState.CurrentView {
-	case state.ViewEditItem:
+	if m.appState.CurrentView == state.ViewEditItem {
 		m.modelHostEdit, cmd = m.modelHostEdit.Update(msg)
 		cmds = append(cmds, cmd)
 	}
@@ -206,7 +206,7 @@ func (m *sidebarModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (m *sidebarModel) dispatchProcess(
+func (m *Model) dispatchProcess(
 	processType constant.ProcessType,
 	process *exec.Cmd,
 	inBackground,
@@ -271,20 +271,20 @@ func (m *sidebarModel) dispatchProcess(
 	return tea.ExecProcess(process, onProcessExitCallback)
 }
 
-func (m *sidebarModel) dispatchProcessSSHConnect(msg message.RunProcessSSHConnect) tea.Cmd {
+func (m *Model) dispatchProcessSSHConnect(msg message.RunProcessSSHConnect) tea.Cmd {
 	m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v", msg.Host.Address, msg.Host.Title)
 	m.logger.Debug("[EXEC] Use OS terminal for SSH connection")
 	return m.dispatchProcessSSHConnectWithOsTerminal(msg)
 }
 
-func (m *sidebarModel) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
+func (m *Model) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
 	process := utils.BuildProcessInterceptStdErr(msg.Host.CmdSSHConnect())
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 
 	return m.dispatchProcess(constant.ProcessTypeSSHConnect, process, false, false)
 }
 
-func (m *sidebarModel) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig) tea.Cmd {
+func (m *Model) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig) tea.Cmd {
 	m.logger.Debug("[EXEC] Read ssh configuration for host: '%+v'", msg.Host)
 	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHConfig())
 	m.logger.Info("[EXEC] Run process: %q", process.String())
@@ -293,7 +293,7 @@ func (m *sidebarModel) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoa
 	return m.dispatchProcess(constant.ProcessTypeSSHLoadConfig, process, true, true)
 }
 
-func (m *sidebarModel) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cmd {
+func (m *Model) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cmd {
 	identityFile, hostname := msg.Host.SSHHostConfig.IdentityFile, msg.Host.SSHHostConfig.Hostname
 	m.logger.Debug("[EXEC] Copy ssh-key '%s.pub' to host %q", identityFile, hostname)
 	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHCopyID())
@@ -303,7 +303,7 @@ func (m *sidebarModel) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID)
 	return m.dispatchProcess(constant.ProcessTypeSSHCopyID, process, false, false)
 }
 
-func (m *sidebarModel) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
+func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 	if msg.ProcessType == constant.ProcessTypeSSHLoadConfig {
 		parsedSSHConfig := sshconfig.Parse(msg.StdOut)
 		m.logger.Debug("[EXEC] Host SSH config loaded: %+v", *parsedSSHConfig)
@@ -333,7 +333,7 @@ func (m *sidebarModel) handleProcessSuccess(msg message.RunProcessSuccess) tea.C
 	return nil
 }
 
-func (m *sidebarModel) handleProcessError(msg message.RunProcessErrorOccurred) {
+func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) {
 	var errMsg string
 	if !utils.StringEmpty(&msg.StdOut) {
 		errMsg = fmt.Sprintf("%s\nDetails: %s", msg.StdErr, msg.StdOut)

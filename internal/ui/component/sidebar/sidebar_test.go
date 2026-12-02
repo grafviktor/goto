@@ -1,4 +1,4 @@
-package ui
+package sidebar
 
 import (
 	"context"
@@ -42,22 +42,22 @@ func TestNew(t *testing.T) {
 	}))
 
 	updated, _ := model.Update(loaded)
-	require.Equal(t, state.ViewGroupList, updated.(*sidebarModel).appState.CurrentView)
+	require.Equal(t, state.ViewGroupList, updated.(*Model).appState.CurrentView)
 }
 
 func TestUpdate_GroupListLoadComplete(t *testing.T) {
 	model := newMockModel()
 
 	updated, _ := model.Update(message.GroupListLoadComplete{GroupCount: 0})
-	require.Equal(t, state.ViewHostList, updated.(*sidebarModel).appState.CurrentView)
+	require.Equal(t, state.ViewHostList, updated.(*Model).appState.CurrentView)
 
 	updated, _ = model.Update(message.GroupListLoadComplete{GroupCount: 1})
-	require.Equal(t, state.ViewGroupList, updated.(*sidebarModel).appState.CurrentView)
+	require.Equal(t, state.ViewGroupList, updated.(*Model).appState.CurrentView)
 }
 
 func TestUpdate_KeyMsg(t *testing.T) {
 	// Random key test - make sure that the app reacts on Ctrl+C
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 	_, cmd := model.Update(tea.KeyPressMsg{
 		Code: 'c',
 		Mod:  tea.ModCtrl,
@@ -97,7 +97,7 @@ func TestDispatchProcess_SSH_connect(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			state := MockAppState()
 			state.EmbeddedTerminalEnabled = tt.embeddedTerminal
-			model := newSidebar(context.TODO(), testutils.NewMockStorage(false), state, &mocklogger.Logger{})
+			model := New(context.TODO(), testutils.NewMockStorage(false), state, &mocklogger.Logger{})
 			host := hostModel.Host{
 				Address:       "localhost",
 				SSHHostConfig: &sshconfig.Config{Hostname: "localhost"},
@@ -109,7 +109,7 @@ func TestDispatchProcess_SSH_connect(t *testing.T) {
 }
 
 func TestDispatchProcess_dispatchProcessSSHLoadConfig(t *testing.T) {
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 	host := hostModel.Host{Address: "localhost"}
 	cmd := model.dispatchProcessSSHLoadConfig(message.RunProcessSSHLoadConfig{Host: host})
 	require.IsType(t, message.RunProcessSuccess{}, cmd())
@@ -117,7 +117,7 @@ func TestDispatchProcess_dispatchProcessSSHLoadConfig(t *testing.T) {
 
 func TestDispatchProcess_Foreground(t *testing.T) {
 	// Create a model
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 
 	validProcess := utils.BuildProcess("echo test") // "echo test" is a cross-platform command
 	validProcess.Stdout = os.Stdout
@@ -149,7 +149,7 @@ func TestDispatchProcess_Foreground(t *testing.T) {
 
 func TestDispatchProcess_Background_OK(t *testing.T) {
 	// Create a model
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 	cmd := lo.Ternary(runtime.GOOS == "windows", "cmd /C echo test", "echo test")
 	// Test case: Successful process execution
 	validProcess := utils.BuildProcess(cmd)
@@ -167,7 +167,7 @@ func TestDispatchProcess_Background_OK(t *testing.T) {
 
 func TestDispatchProcess_Background_Fail(t *testing.T) {
 	// Create a model
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 
 	// Test case: Unsuccessful process execution
 	validProcess := utils.BuildProcess("nonexistent command")
@@ -184,7 +184,7 @@ func TestDispatchProcess_Background_Fail(t *testing.T) {
 }
 
 func TestHandleProcessSuccess_SSH_load_config(t *testing.T) {
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 	given := message.RunProcessSuccess{
 		ProcessType: constant.ProcessTypeSSHLoadConfig,
 		StdOut:      "hostname localhost\r\nport 2222\r\nidentityfile /tmp\r\nuser root",
@@ -267,7 +267,7 @@ func TestHandleProcessSuccess_SSH_copy_ID(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+			model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 			model.handleProcessSuccess(tt.msg)
 			require.Equal(t, tt.expected.modelMessage, model.viewMessageContent)
 			require.Equal(t, (int)(model.appState.CurrentView), tt.expected.viewState)
@@ -311,7 +311,7 @@ func TestHandleProcessError(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+			model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 			model.handleProcessError(tt.msg)
 			require.Equal(t, tt.expected.modelMessage, model.viewMessageContent)
 			require.Equal(t, (int)(model.appState.CurrentView), tt.expected.viewState)
@@ -320,7 +320,7 @@ func TestHandleProcessError(t *testing.T) {
 }
 
 func TestDispatchProcessSSHCopyID(t *testing.T) {
-	model := newSidebar(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
 
 	// Prepare a host with SSH config
 	hostWithConfig := hostModel.Host{}
@@ -347,8 +347,8 @@ func TestUpdate_RunProcessErrorOccurred(t *testing.T) {
 	}
 
 	m, _ := model.Update(msg)
-	require.Equal(t, "mock error message\nDetails: mock out message", m.(*sidebarModel).viewMessageContent)
-	require.Equal(t, state.ViewMessage, m.(*sidebarModel).appState.CurrentView)
+	require.Equal(t, "mock error message\nDetails: mock out message", m.(*Model).viewMessageContent)
+	require.Equal(t, state.ViewMessage, m.(*Model).appState.CurrentView)
 }
 
 func TestUpdate_ExitWithError(t *testing.T) {
@@ -360,7 +360,7 @@ func TestUpdate_ExitWithError(t *testing.T) {
 	m, cmd := model.Update(msg)
 
 	require.Equal(t, cmd(), tea.Quit())
-	require.Equal(t, "mock error message", m.(*sidebarModel).exitError.Error())
+	require.Equal(t, "mock error message", m.(*Model).exitError.Error())
 }
 
 func Test_view(t *testing.T) {
@@ -416,7 +416,7 @@ func Test_view(t *testing.T) {
 }
 
 func Test_handleInputEvent(t *testing.T) {
-	fakeModelFactory := func(modelName string, model *sidebarModel) tea.Model {
+	fakeModelFactory := func(modelName string, model *Model) tea.Model {
 		var content string
 		return modelFunc{
 			init: func() tea.Cmd { return nil },
@@ -442,9 +442,9 @@ func Test_handleInputEvent(t *testing.T) {
 
 	const processOutput = "some output of the process which just has finished"
 
-	var model sidebarModel
+	var model Model
 	beforeEach := func() {
-		model = sidebarModel{
+		model = Model{
 			appState:           MockAppState(),
 			logger:             &mocklogger.Logger{},
 			viewMessageContent: processOutput,
@@ -547,7 +547,7 @@ func Test_handleInputEvent_CtrlC(t *testing.T) {
 }
 
 func Test_handleNonInputEvent(t *testing.T) {
-	fakeModelFactory := func(modelName string, model *sidebarModel) tea.Model {
+	fakeModelFactory := func(modelName string, model *Model) tea.Model {
 		var content string
 		return modelFunc{
 			init: func() tea.Cmd { return nil },
@@ -571,9 +571,9 @@ func Test_handleNonInputEvent(t *testing.T) {
 		}
 	}
 
-	var model sidebarModel
+	var model Model
 	beforeEach := func() {
-		model = sidebarModel{appState: MockAppState()}
+		model = Model{appState: MockAppState()}
 		model.modelHostList = fakeModelFactory("HostList", &model)
 		model.modelGroupList = fakeModelFactory("GroupList", &model)
 		model.modelHostEdit = fakeModelFactory("HostEdit", &model)
@@ -643,8 +643,8 @@ func MockAppState() *state.State {
 	return &state.State{}
 }
 
-func newMockModel() sidebarModel {
-	return newSidebar(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+func newMockModel() Model {
+	return New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 }
 
 type modelFunc struct {

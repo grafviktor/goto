@@ -33,7 +33,7 @@ func defaultStyles() styles {
 	themeSettings := theme.Get().Styles
 
 	return styles{
-		componentMargins:     lipgloss.NewStyle().Margin(0, 1, 0, 0), //nolint:mnd // magic nums are OK for styles
+		componentMargins:     lipgloss.NewStyle().Margin(0, 1, 0, 0),
 		filterInput:          themeSettings.ListExtra.FilterInput,
 		footer:               themeSettings.ListExtra.Footer,
 		help:                 themeSettings.ListHelp,

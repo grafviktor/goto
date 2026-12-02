@@ -2,6 +2,7 @@ package splitview
 
 import (
 	"charm.land/lipgloss/v2"
+
 	"github.com/grafviktor/goto/internal/ui/theme"
 )
 
