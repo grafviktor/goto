@@ -12,9 +12,9 @@ import (
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/sessionmanager"
 	"github.com/grafviktor/goto/internal/ui/component/sidebar"
 	"github.com/grafviktor/goto/internal/ui/component/splitview"
-	"github.com/grafviktor/goto/internal/ui/component/sshsession"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -52,6 +52,7 @@ func New(
 
 	return MainModel{
 		sidebar:  &sidebarModel,
+		sessions: sessionmanager.New(log),
 		appState: appState,
 		logger:   log,
 	}
@@ -66,7 +67,7 @@ type MainModel struct {
 	viewport  viewport.Model
 	ready     bool
 	layout    layout
-	session   *sshsession.Model
+	sessions  *sessionmanager.Model
 	splitView *splitview.Model
 }
 
@@ -93,11 +94,11 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
 		}
 	case message.RunProcessSuccess:
-		if m.session != nil && msg.ProcessType == constant.ProcessTypeSSHConnect {
+		if m.sessions.HasSessions() && msg.ProcessType == constant.ProcessTypeSSHConnect {
 			return m, m.handleSessionEnd(msg)
 		}
 	case message.RunProcessErrorOccurred:
-		if m.session != nil && msg.ProcessType == constant.ProcessTypeSSHConnect {
+		if m.sessions.HasSessions() && msg.ProcessType == constant.ProcessTypeSSHConnect {
 			return m, m.handleSessionEnd(msg)
 		}
 	case message.ViewHostEditOpen:
@@ -117,7 +118,8 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 	keyMsg, isKey := msg.(tea.KeyPressMsg)
-	if isKey && m.appState.EmbeddedTerminalEnabled && m.session != nil && keyMsg.Keystroke() == sessionHostListKey {
+	hasSessions := m.sessions.HasSessions()
+	if isKey && m.appState.EmbeddedTerminalEnabled && hasSessions && keyMsg.Keystroke() == sessionHostListKey {
 		if m.layout == layoutSplit {
 			return m, m.closeSplit()
 		}
@@ -128,7 +130,7 @@ func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Only the visible component receives input events.
 	if m.layout == layoutSession {
 		// Do not log msg. The key is forwarded to the session unchanged.
-		_, cmd := m.session.Update(msg)
+		_, cmd := m.sessions.Update(msg)
 		return m, cmd
 	}
 
@@ -160,8 +162,8 @@ func (m *MainModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 
 	// The session receives non-input messages in the background as well. For instance,
 	// it needs the window size and the message which tells that the process has ended.
-	if m.session != nil {
-		_, cmd = m.session.Update(msg)
+	if m.sessions.HasSessions() {
+		_, cmd = m.sessions.Update(msg)
 		cmds = append(cmds, cmd)
 	}
 
@@ -184,8 +186,8 @@ func (m *MainModel) handleSessionEnd(msg tea.Msg) tea.Cmd {
 // openSplit shows the sidebar beside the session. The sidebar receives all input events until it is closed.
 func (m *MainModel) openSplit() tea.Cmd {
 	m.logger.Debug("[UI] Show the sidebar beside the SSH session")
-	m.splitView = splitview.New(m.appState, m.sidebar, m.session)
-	m.session.Blur()
+	m.splitView = splitview.New(m.appState, m.sidebar, m.sessions)
+	m.sessions.Blur()
 	m.layout = layoutSplit
 
 	return m.splitView.Init()
@@ -195,7 +197,7 @@ func (m *MainModel) openSplit() tea.Cmd {
 func (m *MainModel) closeSplit() tea.Cmd {
 	m.logger.Debug("[UI] Hide the sidebar beside the SSH session")
 	m.splitView = nil
-	m.session.Focus()
+	m.sessions.Focus()
 	m.layout = layoutSession
 
 	fullSize := tea.WindowSizeMsg{
@@ -203,7 +205,7 @@ func (m *MainModel) closeSplit() tea.Cmd {
 		Width:  m.appState.Width,
 	}
 	_, sidebarCmd := m.sidebar.Update(fullSize)
-	_, sessionCmd := m.session.Update(fullSize)
+	_, sessionCmd := m.sessions.Update(fullSize)
 
 	return tea.Batch(sidebarCmd, sessionCmd)
 }
@@ -212,7 +214,7 @@ func (m *MainModel) View() tea.View {
 	var content tea.View
 	switch m.layout {
 	case layoutSession:
-		content = m.session.View()
+		content = m.sessions.View()
 	case layoutSplit:
 		content = m.splitView.View()
 	case layoutSidebar:
@@ -265,22 +267,13 @@ func (m *MainModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.Ru
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
 
-	sshSession, err := sshsession.New(m.appState.Width, m.appState.Height, m.logger, commandAndArgs...)
-	if err != nil {
-		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)
-		return message.TeaCmd(message.RunProcessErrorOccurred{
-			ProcessType: constant.ProcessTypeSSHConnect,
-			StdOut:      "",
-			StdErr:      err.Error(),
-		})
+	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
+	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, statusText, commandAndArgs...)
+	if m.sessions.HasSessions() {
+		m.layout = layoutSession
 	}
 
-	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
-	sshSession.SetStatus(statusText)
-	m.session = &sshSession
-	m.layout = layoutSession
-	m.logger.Info("[EXEC] Open the embedded SSH session.")
-	return m.session.Init()
+	return cmd
 }
 
 func (m *MainModel) formatSessionStatus(group, host, alias string) string {
@@ -300,13 +293,12 @@ func (m *MainModel) formatSessionStatus(group, host, alias string) string {
 
 // closeSession stops the embedded SSH session, if there is one, and returns to the sidebar layout.
 func (m *MainModel) closeSession() {
-	if m.session == nil {
+	if !m.sessions.HasSessions() {
 		return
 	}
 
 	m.logger.Debug("[UI] Close the embedded SSH session")
-	m.session.Close()
-	m.session = nil
+	m.sessions.CloseAll()
 	m.splitView = nil
 	m.layout = layoutSidebar
 }

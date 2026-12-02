@@ -19,7 +19,6 @@ import (
 	"github.com/grafviktor/goto/internal/state"
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
-	"github.com/grafviktor/goto/internal/ui/component/sshsession"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -133,7 +132,7 @@ func TestMainModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 	cmd := model.dispatchProcessSSHConnectWithEmbeddedTerminal(newMockSSHConnectMsg())
 
 	require.Equal(t, "OutputMsg", reflect.TypeOf(cmd()).Name())
-	require.NotNil(t, model.session)
+	require.True(t, model.sessions.HasSessions())
 	require.Equal(t, layoutSession, model.layout)
 }
 
@@ -171,7 +170,7 @@ func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
 
 			require.Equal(t, tt.expectedMsgName, reflect.TypeOf(cmd()).Name())
 			require.Equal(t, tt.expectedLayout, model.layout)
-			require.Equal(t, tt.embeddedTerminal, model.session != nil)
+			require.Equal(t, tt.embeddedTerminal, model.sessions.HasSessions())
 		})
 	}
 }
@@ -185,12 +184,12 @@ func TestMainModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.
 	t.Cleanup(model.closeSession)
 
 	model.dispatchProcessSSHConnectWithEmbeddedTerminal(newMockSSHConnectMsg())
-	previous := model.session
+	previous := model.sessions.Selected()
 
 	model.Update(newMockSSHConnectMsg())
 
 	require.True(t, previous.Closed())
-	require.NotSame(t, previous, model.session)
+	require.NotSame(t, previous, model.sessions.Selected())
 	require.Equal(t, layoutSession, model.layout)
 }
 
@@ -206,14 +205,12 @@ func newMockModelWithSession(t *testing.T) *MainModel {
 	model.Update(tea.WindowSizeMsg{Width: appState.Width, Height: appState.Height})
 	loadSidebar(&model)
 
-	session, err := sshsession.New(appState.Width, appState.Height, &mocklogger.Logger{}, "sleep", "30")
-	require.NoError(t, err)
-	session.SetStatus("mock session status")
-	model.session = &session
+	// AddSession initialises the session, which starts the goroutine that forwards the key presses
+	// to the process. Without it, sending a key blocks.
+	_ = model.sessions.AddSession(appState.Width, appState.Height, "mock session status", "sleep", "30")
+	require.True(t, model.sessions.HasSessions())
 	model.layout = layoutSession
 	t.Cleanup(model.closeSession)
-	// Init starts the goroutine which forwards the key presses to the process. Without it, sending a key blocks.
-	_ = model.session.Init()
 
 	return &model
 }
@@ -307,7 +304,7 @@ func TestMainModel_Update_NonInputEvent(t *testing.T) {
 	model.Update(message.HostSelect{HostID: 2})
 
 	require.Equal(t, 2, model.appState.Selected)
-	require.NotNil(t, model.session)
+	require.True(t, model.sessions.HasSessions())
 	require.Equal(t, layoutSession, model.layout)
 }
 
@@ -339,12 +336,12 @@ func TestMainModel_Update_SessionEnd(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			model := newMockModelWithSession(t)
-			session := model.session
+			session := model.sessions.Selected()
 
 			model.Update(tt.msg)
 
 			require.True(t, session.Closed())
-			require.Nil(t, model.session)
+			require.False(t, model.sessions.HasSessions())
 			require.Equal(t, layoutSidebar, model.layout)
 			require.Equal(t, tt.expectedView, model.appState.CurrentView)
 			require.Contains(t, model.sidebar.View().Content, tt.expectedText)
@@ -359,8 +356,8 @@ func TestMainModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 
 	model.Update(message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHCopyID})
 
-	require.NotNil(t, model.session)
-	require.False(t, model.session.Closed())
+	require.True(t, model.sessions.HasSessions())
+	require.False(t, model.sessions.Selected().Closed())
 	require.Equal(t, layoutSession, model.layout)
 }
 
@@ -380,7 +377,7 @@ func TestMainModel_Update_ToggleSplit(t *testing.T) {
 
 	require.Equal(t, layoutSession, model.layout)
 	require.Nil(t, model.splitView)
-	require.NotNil(t, model.session)
+	require.True(t, model.sessions.HasSessions())
 }
 
 // In this test we check that ctrl+b does not open the split layout when there is no session
@@ -449,7 +446,7 @@ func TestMainModel_Update_Split(t *testing.T) {
 
 		require.NotNil(t, cmd)
 		require.Equal(t, tea.Quit(), cmd())
-		require.NotNil(t, model.session)
+		require.True(t, model.sessions.HasSessions())
 	})
 
 	// In this subtest we check that a non-input message is delivered to the sidebar exactly once.
@@ -477,12 +474,12 @@ func TestMainModel_Update_Split(t *testing.T) {
 	// drops the split view and shows the sidebar in full screen.
 	t.Run("The session end returns to the sidebar", func(t *testing.T) {
 		model := setup(t)
-		session := model.session
+		session := model.sessions.Selected()
 
 		model.Update(message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect})
 
 		require.True(t, session.Closed())
-		require.Nil(t, model.session)
+		require.False(t, model.sessions.HasSessions())
 		require.Nil(t, model.splitView)
 		require.Equal(t, layoutSidebar, model.layout)
 	})
@@ -491,12 +488,12 @@ func TestMainModel_Update_Split(t *testing.T) {
 	// old session and opens the new one in full screen.
 	t.Run("Connecting to another host opens the new session in full screen", func(t *testing.T) {
 		model := setup(t)
-		previous := model.session
+		previous := model.sessions.Selected()
 
 		model.Update(newMockSSHConnectMsg())
 
 		require.True(t, previous.Closed())
-		require.NotSame(t, previous, model.session)
+		require.NotSame(t, previous, model.sessions.Selected())
 		require.Nil(t, model.splitView)
 		require.Equal(t, layoutSession, model.layout)
 	})
@@ -506,7 +503,7 @@ func TestMainModel_Update_Split(t *testing.T) {
 // select a group with Enter and return to the host list, while the session stays open.
 func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
 	model := newMockModelWithSession(t)
-	session := model.session
+	session := model.sessions.Selected()
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	model.Update(ctrlB)
 	// "z" opens the group list in the sidebar, the session stays open.
@@ -531,7 +528,7 @@ func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
 
 	require.Equal(t, state.ViewHostList, model.appState.CurrentView)
 	require.Equal(t, layoutSplit, model.layout)
-	require.Same(t, session, model.session)
+	require.Same(t, session, model.sessions.Selected())
 	require.False(t, session.Closed())
 }
 
@@ -561,7 +558,7 @@ func TestMainModel_Update_Split_Quit(t *testing.T) {
 // form, that the form fits the left half of the screen and that the session stays open.
 func TestMainModel_Update_Split_EditHost(t *testing.T) {
 	model := newMockModelWithSession(t)
-	session := model.session
+	session := model.sessions.Selected()
 	model.Update(ctrlB)
 
 	// Open the edit form from the sidebar.
@@ -580,7 +577,7 @@ func TestMainModel_Update_Split_EditHost(t *testing.T) {
 
 	require.Equal(t, state.ViewHostList, model.appState.CurrentView)
 	require.Equal(t, layoutSplit, model.layout)
-	require.Same(t, session, model.session)
+	require.Same(t, session, model.sessions.Selected())
 }
 
 // In this test we check that the root model returns the error from the exit message.
