@@ -3,7 +3,9 @@ package ui
 import (
 	"context"
 	"errors"
+	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -20,6 +22,7 @@ import (
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/message"
+	"github.com/grafviktor/goto/internal/utils"
 )
 
 // In this test we check that the root model returns itself from Update, not the sidebar,
@@ -137,7 +140,7 @@ func TestMainModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 }
 
 // In this test we check who handles the SSH connect message: the root model opens the session
-// when the embedded terminal is enabled, otherwise the sidebar runs the OS terminal.
+// when the embedded terminal is enabled, otherwise the root model runs the OS terminal.
 func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -152,7 +155,7 @@ func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
 			expectedLayout:   layoutSession,
 		},
 		{
-			name:             "Embedded terminal is disabled, the sidebar runs the OS terminal",
+			name:             "Embedded terminal is disabled, the root model runs the OS terminal",
 			embeddedTerminal: false,
 			expectedMsgName:  "execMsg",
 			expectedLayout:   layoutSidebar,
@@ -191,6 +194,69 @@ func TestMainModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.
 	require.True(t, previous.Closed())
 	require.NotSame(t, previous, model.sessions.Selected())
 	require.Equal(t, layoutSession, model.layout)
+}
+
+// In this test we check that the SSH load config message is handled by the root model,
+// and that the process runs in the background and reports success.
+func TestMainModel_Update_RunProcessSSHLoadConfig(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+	host := hostModel.Host{Address: "localhost"}
+
+	_, cmd := model.Update(message.RunProcessSSHLoadConfig{Host: host})
+
+	require.IsType(t, message.RunProcessSuccess{}, cmd())
+}
+
+// In this test we check that the SSH copy ID message is handled by the root model,
+// and that the process runs in the foreground, which means tea.execMsg is returned.
+func TestMainModel_Update_RunProcessSSHCopyID(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+	host := hostModel.Host{
+		SSHHostConfig: &sshconfig.Config{IdentityFile: "/tmp/id_rsa", Hostname: "localhost"},
+	}
+
+	_, cmd := model.Update(message.RunProcessSSHCopyID{Host: host})
+
+	require.Equal(t, "execMsg", reflect.TypeOf(cmd()).Name())
+}
+
+// In this test we check that a foreground process is wrapped into tea.execMsg.
+func TestMainModel_dispatchProcess_Foreground(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+	validProcess := utils.BuildProcess("echo test") // "echo test" is a cross-platform command
+	validProcess.Stdout = os.Stdout
+	validProcess.Stderr = &utils.ProcessBufferWriter{}
+
+	teaCmd := model.dispatchProcess("test", validProcess, false, false)
+
+	require.Equal(t, reflect.Func, reflect.ValueOf(teaCmd).Kind())
+	// The callback is a private field of tea.execMsg, so we can only check the message type.
+	require.Equal(t, "tea.execMsg", reflect.TypeOf(teaCmd()).String())
+}
+
+// In this test we check that a background process which ends successfully returns RunProcessSuccess.
+func TestMainModel_dispatchProcess_Background_OK(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+	command := lo.Ternary(runtime.GOOS == "windows", "cmd /C echo test", "echo test")
+	validProcess := utils.BuildProcess(command)
+	validProcess.Stdout = &utils.ProcessBufferWriter{}
+	validProcess.Stderr = &utils.ProcessBufferWriter{}
+
+	teaCmd := model.dispatchProcess("test", validProcess, true, false)
+
+	require.IsType(t, message.RunProcessSuccess{}, teaCmd())
+}
+
+// In this test we check that a background process which fails returns RunProcessErrorOccurred.
+func TestMainModel_dispatchProcess_Background_Fail(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+	invalidProcess := utils.BuildProcess("nonexistent command")
+	invalidProcess.Stdout = &utils.ProcessBufferWriter{}
+	invalidProcess.Stderr = &utils.ProcessBufferWriter{}
+
+	teaCmd := model.dispatchProcess("test", invalidProcess, true, false)
+
+	require.IsType(t, message.RunProcessErrorOccurred{}, teaCmd())
 }
 
 // newMockModelWithSession creates the root model, which has a running session in the full screen layout.

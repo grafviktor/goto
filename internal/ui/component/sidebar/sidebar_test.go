@@ -2,10 +2,6 @@ package sidebar
 
 import (
 	"context"
-	"errors"
-	"os"
-	"reflect"
-	"runtime"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -15,13 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafviktor/goto/internal/constant"
-	hostModel "github.com/grafviktor/goto/internal/model/host"
 	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/message"
-	"github.com/grafviktor/goto/internal/utils"
 )
 
 func TestNew(t *testing.T) {
@@ -78,109 +72,6 @@ func TestUpdate_WindowSizeMsg(t *testing.T) {
 	// The sidebar must not touch the app size, it belongs to the root model.
 	require.Zero(t, model.appState.Width)
 	require.Zero(t, model.appState.Height)
-}
-
-func TestDispatchProcess_SSH_connect(t *testing.T) {
-	tests := []struct {
-		name             string
-		embeddedTerminal bool
-		expectedMsgName  string
-	}{
-		{
-			name:             "Process SSH connect message with OS terminal",
-			embeddedTerminal: false,
-			expectedMsgName:  "execMsg",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			state := MockAppState()
-			state.EmbeddedTerminalEnabled = tt.embeddedTerminal
-			model := New(context.TODO(), testutils.NewMockStorage(false), state, &mocklogger.Logger{})
-			host := hostModel.Host{
-				Address:       "localhost",
-				SSHHostConfig: &sshconfig.Config{Hostname: "localhost"},
-			}
-			cmd := model.dispatchProcessSSHConnect(message.RunProcessSSHConnect{Host: host})
-			require.Equal(t, tt.expectedMsgName, reflect.TypeOf(cmd()).Name())
-		})
-	}
-}
-
-func TestDispatchProcess_dispatchProcessSSHLoadConfig(t *testing.T) {
-	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-	host := hostModel.Host{Address: "localhost"}
-	cmd := model.dispatchProcessSSHLoadConfig(message.RunProcessSSHLoadConfig{Host: host})
-	require.IsType(t, message.RunProcessSuccess{}, cmd())
-}
-
-func TestDispatchProcess_Foreground(t *testing.T) {
-	// Create a model
-	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-
-	validProcess := utils.BuildProcess("echo test") // "echo test" is a cross-platform command
-	validProcess.Stdout = os.Stdout
-	validProcess.Stderr = &utils.ProcessBufferWriter{}
-	teaCmd := model.dispatchProcess("test", validProcess, false, false)
-
-	// Perform assertions
-	assert.Equal(t, reflect.Func, reflect.ValueOf(teaCmd).Kind())
-
-	// Unwrap tea.execMsg
-	execMsg := teaCmd()
-	assert.Equal(t, "tea.execMsg", reflect.TypeOf(execMsg).String())
-
-	// Get access to callback function from tea.execMsg
-	callbackFn := reflect.ValueOf(execMsg).FieldByName("fn")
-	assert.Equal(t, reflect.Func, callbackFn.Kind())
-
-	// This is the dead end because reflection does not allow us to call private methods
-	// ```
-	// type execMsg struct {
-	// 	cmd ExecCommand  // private
-	// 	fn  ExecCallback // private
-	// }
-	// ```
-	// argVals := make([]reflect.Value, 1)
-	// argVals[0] = reflect.ValueOf(errors.New("Mock Error"))
-	// callbackFn.Call(argVals)
-}
-
-func TestDispatchProcess_Background_OK(t *testing.T) {
-	// Create a model
-	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-	cmd := lo.Ternary(runtime.GOOS == "windows", "cmd /C echo test", "echo test")
-	// Test case: Successful process execution
-	validProcess := utils.BuildProcess(cmd)
-	validProcess.Stdout = &utils.ProcessBufferWriter{}
-	validProcess.Stderr = &utils.ProcessBufferWriter{}
-
-	callbackFnResult := model.dispatchProcess("test", validProcess, true, false)
-
-	// Perform assertions
-	assert.Equal(t, reflect.Func, reflect.ValueOf(callbackFnResult).Kind())
-
-	result := callbackFnResult()
-	require.IsType(t, message.RunProcessSuccess{}, result)
-}
-
-func TestDispatchProcess_Background_Fail(t *testing.T) {
-	// Create a model
-	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-
-	// Test case: Unsuccessful process execution
-	validProcess := utils.BuildProcess("nonexistent command")
-	validProcess.Stdout = &utils.ProcessBufferWriter{}
-	validProcess.Stderr = &utils.ProcessBufferWriter{}
-
-	callbackFnResult := model.dispatchProcess("test", validProcess, true, false)
-
-	// Perform assertions
-	assert.Equal(t, reflect.Func, reflect.ValueOf(callbackFnResult).Kind())
-
-	result := callbackFnResult()
-	require.IsType(t, message.RunProcessErrorOccurred{}, result)
 }
 
 func TestHandleProcessSuccess_SSH_load_config(t *testing.T) {
@@ -319,25 +210,6 @@ func TestHandleProcessError(t *testing.T) {
 	}
 }
 
-func TestDispatchProcessSSHCopyID(t *testing.T) {
-	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-
-	// Prepare a host with SSH config
-	hostWithConfig := hostModel.Host{}
-	hostWithConfig.SSHHostConfig = &sshconfig.Config{
-		IdentityFile: "/tmp/id_rsa",
-		Hostname:     "localhost",
-	}
-
-	msg := message.RunProcessSSHCopyID{
-		Host: hostWithConfig,
-	}
-
-	cmd := model.dispatchProcessSSHCopyID(msg)
-	// Check that cmd returns a tea.execMsg (unexported type, so check type name)
-	require.Equal(t, "execMsg", reflect.TypeOf(cmd()).Name())
-}
-
 func TestUpdate_RunProcessErrorOccurred(t *testing.T) {
 	model := newMockModel()
 	msg := message.RunProcessErrorOccurred{
@@ -349,18 +221,6 @@ func TestUpdate_RunProcessErrorOccurred(t *testing.T) {
 	m, _ := model.Update(msg)
 	require.Equal(t, "mock error message\nDetails: mock out message", m.(*Model).viewMessageContent)
 	require.Equal(t, state.ViewMessage, m.(*Model).appState.CurrentView)
-}
-
-func TestUpdate_ExitWithError(t *testing.T) {
-	model := newMockModel()
-	msg := message.ExitWithError{
-		Err: errors.New("mock error message"),
-	}
-
-	m, cmd := model.Update(msg)
-
-	require.Equal(t, cmd(), tea.Quit())
-	require.Equal(t, "mock error message", m.(*Model).exitError.Error())
 }
 
 func Test_view(t *testing.T) {

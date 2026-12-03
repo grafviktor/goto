@@ -4,6 +4,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 
 	"charm.land/bubbles/v2/viewport"
@@ -69,6 +70,7 @@ type MainModel struct {
 	layout    layout
 	sessions  *sessionmanager.Model
 	splitView *splitview.Model
+	exitErr   error
 }
 
 func (m *MainModel) Init() tea.Cmd {
@@ -85,14 +87,27 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.appState.Height = msg.Height
 		m.updateViewPort(msg.Width, msg.Height)
 	case message.RunProcessSSHConnect:
-		// The embedded terminal is owned by the root model. Without it, the sidebar runs an OS terminal.
+		m.logger.Debug("[UI] Connect to focused SSH host")
+		m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v",
+			msg.Host.Address, msg.Host.Title)
 		if m.appState.EmbeddedTerminalEnabled {
-			m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v",
-				msg.Host.Address, msg.Host.Title)
 			m.logger.Debug("[EXEC] Use embedded terminal for SSH connection")
 			m.closeSession()
 			return m, m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
 		}
+
+		m.logger.Debug("[EXEC] Use OS terminal for SSH connection")
+		return m, m.dispatchProcessSSHConnectWithOsTerminal(msg)
+	case message.RunProcessSSHLoadConfig:
+		m.logger.Debug("[UI] Load SSH config for focused host id: %d, title: %q", msg.Host.ID, msg.Host.Title)
+		return m, m.dispatchProcessSSHLoadConfig(msg)
+	case message.RunProcessSSHCopyID:
+		m.logger.Debug("[UI] Copy SSH config to host id: %d, title: %q", msg.Host.ID, msg.Host.Title)
+		return m, m.dispatchProcessSSHCopyID(msg)
+	case message.ExitWithError:
+		m.logger.Debug("[UI] Quit application with error")
+		m.exitErr = msg.Err
+		return m, tea.Quit
 	case message.RunProcessSuccess:
 		if m.sessions.HasSessions() && msg.ProcessType == constant.ProcessTypeSSHConnect {
 			return m, m.handleSessionEnd(msg)
@@ -262,6 +277,97 @@ func (m *MainModel) updateViewPort(w, h int) tea.Model {
 	return m
 }
 
+func (m *MainModel) dispatchProcess(
+	processType constant.ProcessType,
+	process *exec.Cmd,
+	inBackground,
+	ignoreError bool,
+) tea.Cmd {
+	onProcessExitCallback := func(err error) tea.Msg {
+		// We can only read StdOut or StdErr of a process which was built using `BuildProcessInterceptStdAll()`
+		// function because it preserves process output in a temporary buffer.
+		var processOutput string
+		if readableStdOut, ok := process.Stdout.(*utils.ProcessBufferWriter); ok {
+			processOutput = strings.TrimSpace(string(readableStdOut.Output))
+		}
+
+		var readableStdErr string
+		if readableErrOutput, ok := process.Stderr.(*utils.ProcessBufferWriter); ok {
+			readableStdErr = strings.TrimSpace(string(readableErrOutput.Output))
+		}
+
+		// This callback triggers when external process exits
+		if err != nil {
+			if utils.StringEmpty(&readableStdErr) {
+				readableStdErr = err.Error()
+			}
+
+			// Sometimes we don't care when external process ends with an error.
+			if ignoreError {
+				m.logger.Info("[EXEC] Terminate process with reason %v. Error ignored.", readableStdErr)
+				return nil
+			}
+
+			m.logger.Error("[EXEC] Terminate process with reason %v", readableStdErr)
+			commandWhichFailed := strings.Join(process.Args, " ")
+			// errorDetails contains command which was executed and the error text.
+			errorDetails := fmt.Sprintf("Command: %s\nError:   %s", commandWhichFailed, readableStdErr)
+			return message.RunProcessErrorOccurred{
+				ProcessType: processType,
+				StdOut:      processOutput,
+				StdErr:      errorDetails,
+			}
+		}
+
+		m.logger.Info("[EXEC] Terminate process gracefully: %q", process.String())
+
+		return message.RunProcessSuccess{
+			ProcessType: processType,
+			StdOut:      processOutput,
+			StdErr:      readableStdErr,
+		}
+	}
+
+	if inBackground {
+		// If process runs in background we have to read its output and store in msg.
+		return func() tea.Msg {
+			err := process.Run()
+
+			return onProcessExitCallback(err)
+		}
+	}
+
+	// tea.ExecProcess always runs in a foreground.
+	// Return value is 'tea.Cmd' struct
+	return tea.ExecProcess(process, onProcessExitCallback)
+}
+
+func (m *MainModel) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
+	process := utils.BuildProcessInterceptStdErr(msg.Host.CmdSSHConnect())
+	m.logger.Info("[EXEC] Run process: %q", process.String())
+
+	return m.dispatchProcess(constant.ProcessTypeSSHConnect, process, false, false)
+}
+
+func (m *MainModel) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig) tea.Cmd {
+	m.logger.Debug("[EXEC] Read ssh configuration for host: '%+v'", msg.Host)
+	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHConfig())
+	m.logger.Info("[EXEC] Run process: %q", process.String())
+
+	// Should run in non-blocking fashion for ssh load config
+	return m.dispatchProcess(constant.ProcessTypeSSHLoadConfig, process, true, true)
+}
+
+func (m *MainModel) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cmd {
+	identityFile, hostname := msg.Host.SSHHostConfig.IdentityFile, msg.Host.SSHHostConfig.Hostname
+	m.logger.Debug("[EXEC] Copy ssh-key '%s.pub' to host %q", identityFile, hostname)
+	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHCopyID())
+	m.logger.Info("[EXEC] Run process: %q", process.String())
+
+	// Should run in non-blocking fashion for ssh copy id
+	return m.dispatchProcess(constant.ProcessTypeSSHCopyID, process, false, false)
+}
+
 func (m *MainModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
 	process := utils.BuildProcess(msg.Host.CmdSSHConnect())
 	m.logger.Info("[EXEC] Run process: %q", process.String())
@@ -305,5 +411,5 @@ func (m *MainModel) closeSession() {
 
 // exitError returns an error which closed the application, if any.
 func (m *MainModel) exitError() error {
-	return m.sidebar.ExitError()
+	return m.exitErr
 }
