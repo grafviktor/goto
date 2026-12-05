@@ -105,26 +105,18 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case message.RunProcessSSHCopyID:
 		m.logger.Debug("[UI] Copy SSH config to host id: %d, title: %q", msg.Host.ID, msg.Host.Title)
 		return m, m.dispatchProcessSSHCopyID(msg)
-	case message.ExitWithError:
-		m.logger.Debug("[UI] Quit application with error")
-		m.exitErr = msg.Err
-		return m, tea.Quit
 	case message.RunProcessSuccess:
 		m.logger.Debug("[UI] Handle process success message. Process: %v", msg.ProcessType)
 		return m, m.handleProcessSuccess(msg)
 	case message.RunProcessErrorOccurred:
 		m.logger.Debug("[UI] Handle process error message. Process: %v", msg.ProcessType)
 		return m, m.handleProcessError(msg)
-	case message.ViewHostEditOpen:
-		// The edit form sizes its viewport from the app state when it is created, which is the full
-		// width of the terminal. Once the form is rendered, send the terminal size again,
-		// so the split view resizes the form to the width of the sidebar.
-		if m.layout == layoutSplit {
-			resizeCmd := message.TeaCmd(tea.WindowSizeMsg{Height: m.appState.Height, Width: m.appState.Width})
-			return m, tea.Batch(m.handleNonInputEvent(msg), resizeCmd)
-		}
 	case tea.KeyPressMsg, tea.MouseMsg:
 		return m.handleInputEvent(msg)
+	case message.ExitWithError:
+		m.logger.Debug("[UI] Quit application with error")
+		m.exitErr = msg.Err
+		return m, tea.Quit
 	}
 
 	return m, m.handleNonInputEvent(msg)

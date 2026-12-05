@@ -74,6 +74,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.appState.CurrentView = state.ViewEditItem
 		ctx := context.WithValue(m.appContext, hostedit.ItemID, msg.HostID)
 		m.modelHostEdit = hostedit.New(ctx, m.hostStorage, m.appState, m.logger)
+		// The edit form sizes its viewport from the app state when it is created, which is the full
+		// width of the terminal. Once the form is rendered, send the terminal size again,
+		// so the split view resizes the form to the width of the sidebar.
+		resizeCmd := message.TeaCmd(tea.WindowSizeMsg{Height: m.appState.Height, Width: m.appState.Width})
+		cmds = append(cmds, resizeCmd)
 	case message.ViewHostEditClose:
 		m.logger.Debug("[UI] Close host edit form")
 		m.appState.CurrentView = state.ViewHostList

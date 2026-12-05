@@ -72,6 +72,23 @@ func TestUpdate_WindowSizeMsg(t *testing.T) {
 	require.Zero(t, model.appState.Height)
 }
 
+// In this test we check that the sidebar asks for the terminal size when it opens the host edit form.
+// Scenario: the app state has the terminal size and the sidebar receives message.ViewHostEditOpen.
+// Expected: the edit view is opened and the returned command sends the full terminal size, so the
+// split view can resize the form, which is rendered with the full width at first.
+func TestUpdate_ViewHostEditOpen(t *testing.T) {
+	model := newMockModel()
+	model.appState.Width = 100
+	model.appState.Height = 50
+
+	updated, cmd := model.Update(message.ViewHostEditOpen{HostID: 1})
+	var msgs []tea.Msg
+	testutils.CmdToMessage(cmd, &msgs)
+
+	require.Equal(t, state.ViewEditItem, updated.(*Model).appState.CurrentView)
+	require.Contains(t, msgs, tea.WindowSizeMsg{Width: 100, Height: 50})
+}
+
 // In this test we check that the sidebar shows a text message.
 // Scenario: the sidebar is on the host list and receives message.ProcessCompleteWithOutput.
 // Expected: the content is stored, the current view is the message view and the view renders the content.

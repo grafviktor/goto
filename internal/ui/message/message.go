@@ -12,10 +12,6 @@ import (
 )
 
 type (
-	// InitComplete - is a message which is sent when bubbletea models are initialized.
-	InitComplete struct{}
-	// TerminalSizePolling - is a message which is sent when terminal width and/or height changes.
-	TerminalSizePolling struct{ Width, Height int }
 	// HostSelect is required to let host list know that it's time to update title.
 	HostSelect struct{ HostID int }
 	// HostCreate - is dispatched when a new host was added to the database.
