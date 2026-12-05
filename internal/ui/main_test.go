@@ -259,6 +259,130 @@ func TestMainModel_dispatchProcess_Background_Fail(t *testing.T) {
 	require.IsType(t, message.RunProcessErrorOccurred{}, teaCmd())
 }
 
+// In this test we check how the root model reacts when an external process ends successfully.
+// The root model must not change the current view, it sends a message to the sidebar instead.
+// Scenario: the root model receives RunProcessSuccess for every supported process type.
+// Expected: the returned command produces the message which is intended for the sidebar.
+func TestMainModel_handleProcessSuccess(t *testing.T) {
+	tests := []struct {
+		name     string
+		msg      message.RunProcessSuccess
+		expected []tea.Msg
+	}{
+		{
+			name: "SSH load config sends the parsed config",
+			msg: message.RunProcessSuccess{
+				ProcessType: constant.ProcessTypeSSHLoadConfig,
+				StdOut:      "hostname localhost\r\nport 2222\r\nidentityfile /tmp\r\nuser root",
+			},
+			expected: []tea.Msg{message.HostSSHConfigLoadComplete{
+				HostID: 0,
+				Config: sshconfig.Config{
+					Hostname:     "localhost",
+					IdentityFile: "/tmp",
+					Port:         "2222",
+					User:         "root",
+				},
+			}},
+		},
+		{
+			name: "SSH copy ID shows stderr when it contains an error",
+			msg: message.RunProcessSuccess{
+				ProcessType: constant.ProcessTypeSSHCopyID,
+				StdOut:      "normal output",
+				StdErr:      "foo ERROR bar",
+			},
+			expected: []tea.Msg{message.ProcessCompleteWithOutput{Content: "foo ERROR bar"}},
+		},
+		{
+			name: "SSH copy ID shows stderr when it contains a warning",
+			msg: message.RunProcessSuccess{
+				ProcessType: constant.ProcessTypeSSHCopyID,
+				StdOut:      "normal output",
+				StdErr:      "foo WARNING bar",
+			},
+			expected: []tea.Msg{message.ProcessCompleteWithOutput{Content: "foo WARNING bar"}},
+		},
+		{
+			name: "SSH copy ID shows stdout when it ended successfully",
+			msg: message.RunProcessSuccess{
+				ProcessType: constant.ProcessTypeSSHCopyID,
+				StdOut:      "normal output",
+				StdErr:      "foo SOMETHING bar",
+			},
+			expected: []tea.Msg{message.ProcessCompleteWithOutput{Content: "normal output"}},
+		},
+		{
+			name: "SSH connect opens the host list",
+			msg: message.RunProcessSuccess{
+				ProcessType: constant.ProcessTypeSSHConnect,
+				StdOut:      "normal output",
+			},
+			expected: []tea.Msg{message.ProcessComplete{}},
+		},
+		{
+			name:     "Unsupported process sends nothing",
+			msg:      message.RunProcessSuccess{ProcessType: "unsupported"},
+			expected: nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+			model.appState.CurrentView = state.ViewEditItem
+
+			_, cmd := model.Update(tt.msg)
+			var msgs []tea.Msg
+			testutils.CmdToMessage(cmd, &msgs)
+
+			require.Equal(t, tt.expected, msgs)
+			// The sidebar is responsible for the view, the root model must not touch it.
+			require.Equal(t, state.ViewEditItem, model.appState.CurrentView)
+		})
+	}
+}
+
+// In this test we check how the root model reacts when an external process fails.
+// Scenario: the root model receives RunProcessErrorOccurred with and without stdout.
+// Expected: the returned command produces message.ProcessCompleteWithOutput with the error text,
+// and the root model does not change the current view.
+func TestMainModel_handleProcessError(t *testing.T) {
+	tests := []struct {
+		name     string
+		msg      message.RunProcessErrorOccurred
+		expected string
+	}{
+		{
+			name: "stderr and stdout are populated",
+			msg: message.RunProcessErrorOccurred{
+				StdOut: "normal output",
+				StdErr: "error output",
+			},
+			expected: "error output\nDetails: normal output",
+		},
+		{
+			name:     "only stderr is populated",
+			msg:      message.RunProcessErrorOccurred{StdErr: "error output"},
+			expected: "error output",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+			model.appState.CurrentView = state.ViewHostList
+
+			_, cmd := model.Update(tt.msg)
+			var msgs []tea.Msg
+			testutils.CmdToMessage(cmd, &msgs)
+
+			require.Equal(t, []tea.Msg{message.ProcessCompleteWithOutput{Content: tt.expected}}, msgs)
+			require.Equal(t, state.ViewHostList, model.appState.CurrentView)
+		})
+	}
+}
+
 // newMockModelWithSession creates the root model, which has a running session in the full screen layout.
 func newMockModelWithSession(t *testing.T) *MainModel {
 	t.Helper()
@@ -376,6 +500,8 @@ func TestMainModel_Update_NonInputEvent(t *testing.T) {
 
 // In this test we check that when the session ends, with success or with an error, the root
 // model closes it, returns to the sidebar layout and the sidebar shows the result.
+// The root model does not change the view itself. It sends messages to the sidebar, so the
+// test delivers the messages returned by Update back to the root model.
 func TestMainModel_Update_SessionEnd(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -404,7 +530,12 @@ func TestMainModel_Update_SessionEnd(t *testing.T) {
 			model := newMockModelWithSession(t)
 			session := model.sessions.Selected()
 
-			model.Update(tt.msg)
+			_, cmd := model.Update(tt.msg)
+			var msgs []tea.Msg
+			testutils.CmdToMessage(cmd, &msgs)
+			for _, msg := range msgs {
+				model.Update(msg)
+			}
 
 			require.True(t, session.Closed())
 			require.False(t, model.sessions.HasSessions())

@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/grafviktor/goto/internal/constant"
+	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
 	"github.com/grafviktor/goto/internal/ui/component/sessionmanager"
@@ -109,13 +110,11 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.exitErr = msg.Err
 		return m, tea.Quit
 	case message.RunProcessSuccess:
-		if m.sessions.HasSessions() && msg.ProcessType == constant.ProcessTypeSSHConnect {
-			return m, m.handleSessionEnd(msg)
-		}
+		m.logger.Debug("[UI] Handle process success message. Process: %v", msg.ProcessType)
+		return m, m.handleProcessSuccess(msg)
 	case message.RunProcessErrorOccurred:
-		if m.sessions.HasSessions() && msg.ProcessType == constant.ProcessTypeSSHConnect {
-			return m, m.handleSessionEnd(msg)
-		}
+		m.logger.Debug("[UI] Handle process error message. Process: %v", msg.ProcessType)
+		return m, m.handleProcessError(msg)
 	case message.ViewHostEditOpen:
 		// The edit form sizes its viewport from the app state when it is created, which is the full
 		// width of the terminal. Once the form is rendered, send the terminal size again,
@@ -185,17 +184,72 @@ func (m *MainModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// handleSessionEnd closes the finished session and lets the sidebar show the result.
-func (m *MainModel) handleSessionEnd(msg tea.Msg) tea.Cmd {
+// handleSessionEnd closes the finished embedded session, if there is one, and
+// resizes the sidebar to the full screen, so it can show the result.
+func (m *MainModel) handleSessionEnd() tea.Cmd {
+	if !m.sessions.HasSessions() {
+		return nil
+	}
+
 	m.closeSession()
 
 	_, resizeCmd := m.sidebar.Update(tea.WindowSizeMsg{
 		Height: m.appState.Height,
 		Width:  m.appState.Width,
 	})
-	_, cmd := m.sidebar.Update(msg)
 
-	return tea.Batch(resizeCmd, cmd)
+	return resizeCmd
+}
+
+func (m *MainModel) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
+	if msg.ProcessType == constant.ProcessTypeSSHLoadConfig {
+		parsedSSHConfig := sshconfig.Parse(msg.StdOut)
+		m.logger.Debug("[EXEC] Host SSH config loaded: %+v", *parsedSSHConfig)
+		return message.TeaCmd(message.HostSSHConfigLoadComplete{
+			HostID: m.appState.Selected,
+			Config: *parsedSSHConfig,
+		})
+	}
+
+	if msg.ProcessType == constant.ProcessTypeSSHCopyID {
+		m.logger.Debug("[EXEC] Host SSH key copied. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
+
+		content := msg.StdOut
+		if strings.Contains(msg.StdErr, "ERROR") || strings.Contains(msg.StdErr, "WARNING") {
+			content = msg.StdErr
+		}
+
+		return message.TeaCmd(message.ProcessCompleteWithOutput{Content: content})
+	}
+
+	if msg.ProcessType == constant.ProcessTypeSSHConnect {
+		m.logger.Debug("[EXEC] SSH connect process finished. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
+		sessionEndCmd := m.handleSessionEnd()
+
+		return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessComplete{}))
+	}
+
+	return nil
+}
+
+func (m *MainModel) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd {
+	var errMsg string
+	if !utils.StringEmpty(&msg.StdOut) {
+		errMsg = fmt.Sprintf("%s\nDetails: %s", msg.StdErr, msg.StdOut)
+	} else {
+		errMsg = msg.StdErr
+	}
+
+	// Use Debug method to log the error, as the error was
+	// already reported by run process module. Just duplicate here.
+	m.logger.Debug("[EXEC] External process error. %v", errMsg)
+
+	var sessionEndCmd tea.Cmd
+	if msg.ProcessType == constant.ProcessTypeSSHConnect {
+		sessionEndCmd = m.handleSessionEnd()
+	}
+
+	return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessCompleteWithOutput{Content: errMsg}))
 }
 
 // openSplit shows the sidebar beside the session. The sidebar receives all input events until it is closed.

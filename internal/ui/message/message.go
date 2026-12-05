@@ -58,6 +58,10 @@ type (
 		StdOut      string // Even if process fails, it may have some output.
 		StdErr      string
 	}
+	// ProcessComplete is dispatched when an external process has ended and there is nothing to show.
+	ProcessComplete struct{}
+	// ProcessCompleteWithOutput is dispatched when an external process has ended and its output must be shown.
+	ProcessCompleteWithOutput struct{ Content string }
 	// RunProcessSuccess fires when external process exits normally.
 	RunProcessSuccess struct {
 		ProcessType constant.ProcessType

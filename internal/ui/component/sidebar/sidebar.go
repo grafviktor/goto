@@ -2,22 +2,15 @@ package sidebar
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
-	// TODO: this should go to styles.go.
-
-	"github.com/grafviktor/goto/internal/constant"
-	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
 	"github.com/grafviktor/goto/internal/ui/component/grouplist"
 	"github.com/grafviktor/goto/internal/ui/component/hostedit"
 	"github.com/grafviktor/goto/internal/ui/component/hostlist"
 	"github.com/grafviktor/goto/internal/ui/message"
-	"github.com/grafviktor/goto/internal/utils"
 )
 
 const (
@@ -71,7 +64,6 @@ func (m *Model) Init() tea.Cmd {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
@@ -101,13 +93,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case message.HostSelect:
 		m.logger.Debug("[UI] Update app state. Active host id: %d", msg.HostID)
 		m.appState.Selected = msg.HostID
-	case message.RunProcessSuccess:
-		m.logger.Debug("[UI] Handle process success message. Process: %v", msg.ProcessType)
-		cmd = m.handleProcessSuccess(msg)
-		cmds = append(cmds, cmd)
-	case message.RunProcessErrorOccurred:
-		m.logger.Debug("[UI] Handle process error message. Process: %v", msg.ProcessType)
-		m.handleProcessError(msg)
+	case message.ProcessComplete:
+		m.logger.Debug("[UI] Process complete. Open host list")
+		m.appState.CurrentView = state.ViewHostList
+	case message.ProcessCompleteWithOutput:
+		m.logger.Debug("[UI] Process complete. Open message view with the output")
+		m.viewMessageContent = msg.Content
+		m.appState.CurrentView = state.ViewMessage
 	}
 
 	viewCmds := m.handleNonInputEvent(msg)
@@ -185,49 +177,4 @@ func (m *Model) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	cmds = append(cmds, cmd)
 
 	return tea.Batch(cmds...)
-}
-
-func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
-	if msg.ProcessType == constant.ProcessTypeSSHLoadConfig {
-		parsedSSHConfig := sshconfig.Parse(msg.StdOut)
-		m.logger.Debug("[EXEC] Host SSH config loaded: %+v", *parsedSSHConfig)
-		return message.TeaCmd(message.HostSSHConfigLoadComplete{
-			HostID: m.appState.Selected,
-			Config: *parsedSSHConfig,
-		})
-	}
-
-	if msg.ProcessType == constant.ProcessTypeSSHCopyID {
-		m.logger.Debug("[EXEC] Host SSH key copied. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
-
-		if strings.Contains(msg.StdErr, "ERROR") || strings.Contains(msg.StdErr, "WARNING") {
-			m.viewMessageContent = msg.StdErr
-		} else {
-			m.viewMessageContent = msg.StdOut
-		}
-
-		m.appState.CurrentView = state.ViewMessage
-	}
-
-	if msg.ProcessType == constant.ProcessTypeSSHConnect {
-		m.logger.Debug("[EXEC] SSH connect process finished. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
-		m.appState.CurrentView = state.ViewHostList
-	}
-
-	return nil
-}
-
-func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) {
-	var errMsg string
-	if !utils.StringEmpty(&msg.StdOut) {
-		errMsg = fmt.Sprintf("%s\nDetails: %s", msg.StdErr, msg.StdOut)
-	} else {
-		errMsg = msg.StdErr
-	}
-
-	// Use Debug method to log the error, as the error was
-	// already reported by run process module. Just duplicate here.
-	m.logger.Debug("[EXEC] External process error. %v", errMsg)
-	m.viewMessageContent = errMsg
-	m.appState.CurrentView = state.ViewMessage
 }

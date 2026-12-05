@@ -10,8 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafviktor/goto/internal/constant"
-	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
@@ -74,153 +72,30 @@ func TestUpdate_WindowSizeMsg(t *testing.T) {
 	require.Zero(t, model.appState.Height)
 }
 
-func TestHandleProcessSuccess_SSH_load_config(t *testing.T) {
-	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-	given := message.RunProcessSuccess{
-		ProcessType: constant.ProcessTypeSSHLoadConfig,
-		StdOut:      "hostname localhost\r\nport 2222\r\nidentityfile /tmp\r\nuser root",
-	}
-
-	expected := message.HostSSHConfigLoadComplete{
-		HostID: 0,
-		Config: sshconfig.Config{
-			Hostname:     "localhost",
-			IdentityFile: "/tmp",
-			Port:         "2222",
-			User:         "root",
-		},
-	}
-
-	actual := model.handleProcessSuccess(given)()
-	require.Equal(t, expected, actual)
-}
-
-func TestHandleProcessSuccess_SSH_copy_ID(t *testing.T) {
-	type expected struct {
-		modelMessage string
-		viewState    int
-	}
-
-	tests := []struct {
-		name     string
-		msg      message.RunProcessSuccess
-		expected expected
-	}{
-		{
-			name: "Handle SSH copy ID when process output contains an error",
-			msg: message.RunProcessSuccess{
-				ProcessType: constant.ProcessTypeSSHCopyID,
-				StdOut:      "normal output",
-				StdErr:      "foo ERROR bar",
-			},
-			expected: expected{
-				modelMessage: "foo ERROR bar",
-				viewState:    (int)(state.ViewMessage),
-			},
-		},
-		{
-			name: "Handle SSH copy ID when process output contains a warning message",
-			msg: message.RunProcessSuccess{
-				ProcessType: constant.ProcessTypeSSHCopyID,
-				StdOut:      "normal output",
-				StdErr:      "foo WARNING bar",
-			},
-			expected: expected{
-				modelMessage: "foo WARNING bar",
-				viewState:    (int)(state.ViewMessage),
-			},
-		},
-		{
-			name: "Handle SSH copy ID when it ended successfully",
-			msg: message.RunProcessSuccess{
-				ProcessType: constant.ProcessTypeSSHCopyID,
-				StdOut:      "normal output",
-				StdErr:      "foo SOMETHING bar",
-			},
-			expected: expected{
-				modelMessage: "normal output",
-				viewState:    (int)(state.ViewMessage),
-			},
-		},
-		{
-			name: "Unsupported process",
-			msg: message.RunProcessSuccess{
-				ProcessType: constant.ProcessTypeSSHConnect,
-				StdOut:      "normal output",
-				StdErr:      "foo SOMETHING bar",
-			},
-			expected: expected{
-				modelMessage: "",
-				viewState:    (int)(state.ViewHostList),
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-			model.handleProcessSuccess(tt.msg)
-			require.Equal(t, tt.expected.modelMessage, model.viewMessageContent)
-			require.Equal(t, (int)(model.appState.CurrentView), tt.expected.viewState)
-		})
-	}
-}
-
-func TestHandleProcessError(t *testing.T) {
-	type expected struct {
-		modelMessage string
-		viewState    int
-	}
-
-	tests := []struct {
-		name     string
-		msg      message.RunProcessErrorOccurred
-		expected expected
-	}{
-		{
-			name: "Handle process error stderr and stdout are populated",
-			msg: message.RunProcessErrorOccurred{
-				StdOut: "normal output",
-				StdErr: "error output",
-			},
-			expected: expected{
-				modelMessage: "error output\nDetails: normal output",
-				viewState:    (int)(state.ViewMessage),
-			},
-		},
-		{
-			name: "Handle process error only stderr is populated",
-			msg: message.RunProcessErrorOccurred{
-				StdErr: "error output",
-			},
-			expected: expected{
-				modelMessage: "error output",
-				viewState:    (int)(state.ViewMessage),
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
-			model.handleProcessError(tt.msg)
-			require.Equal(t, tt.expected.modelMessage, model.viewMessageContent)
-			require.Equal(t, (int)(model.appState.CurrentView), tt.expected.viewState)
-		})
-	}
-}
-
-func TestUpdate_RunProcessErrorOccurred(t *testing.T) {
+// In this test we check that the sidebar shows a text message.
+// Scenario: the sidebar is on the host list and receives message.ProcessCompleteWithOutput.
+// Expected: the content is stored, the current view is the message view and the view renders the content.
+func TestUpdate_ProcessCompleteWithOutput(t *testing.T) {
 	model := newMockModel()
-	msg := message.RunProcessErrorOccurred{
-		ProcessType: constant.ProcessTypeSSHCopyID,
-		StdOut:      "mock out message",
-		StdErr:      "mock error message",
-	}
+	model.appState.CurrentView = state.ViewHostList
 
-	m, _ := model.Update(msg)
-	require.Equal(t, "mock error message\nDetails: mock out message", m.(*Model).viewMessageContent)
-	require.Equal(t, state.ViewMessage, m.(*Model).appState.CurrentView)
+	updated, _ := model.Update(message.ProcessCompleteWithOutput{Content: "mock message content"})
+
+	require.Equal(t, "mock message content", updated.(*Model).viewMessageContent)
+	require.Equal(t, state.ViewMessage, updated.(*Model).appState.CurrentView)
+	require.Equal(t, "mock message content", updated.(*Model).View().Content)
+}
+
+// In this test we check that the sidebar can return to the host list.
+// Scenario: the sidebar shows a message and receives message.ProcessComplete.
+// Expected: the current view is the host list.
+func TestUpdate_ProcessComplete(t *testing.T) {
+	model := newMockModel()
+	model.appState.CurrentView = state.ViewMessage
+
+	updated, _ := model.Update(message.ProcessComplete{})
+
+	require.Equal(t, state.ViewHostList, updated.(*Model).appState.CurrentView)
 }
 
 func Test_view(t *testing.T) {
