@@ -1,4 +1,4 @@
-package ui
+package root
 
 import (
 	"context"
@@ -27,7 +27,7 @@ import (
 
 // In this test we check that the root model returns itself from Update, not the sidebar,
 // because the program must keep the root model.
-func TestMainModel_Update_ReturnsRootModel(t *testing.T) {
+func TestModel_Update_ReturnsRootModel(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 
 	updated, _ := model.Update(message.GroupListLoadComplete{GroupCount: 0})
@@ -38,7 +38,7 @@ func TestMainModel_Update_ReturnsRootModel(t *testing.T) {
 
 // In this test we check that a window size message updates the app state size and sizes
 // the viewport, and that the next message resizes the existing viewport.
-func TestMainModel_Update_WindowSizeMsg(t *testing.T) {
+func TestModel_Update_WindowSizeMsg(t *testing.T) {
 	appState := MockAppState()
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
 	require.Zero(t, appState.Width)
@@ -63,7 +63,7 @@ func TestMainModel_Update_WindowSizeMsg(t *testing.T) {
 
 // In this test we check that the root view renders the sidebar content inside the viewport
 // and enables the alternative screen.
-func TestMainModel_View(t *testing.T) {
+func TestModel_View(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	loadSidebar(&model)
@@ -76,7 +76,7 @@ func TestMainModel_View(t *testing.T) {
 
 // In this test we check the mouse mode: it is enabled when the setting is on, and also
 // when the session is shown in full screen, otherwise it is off.
-func TestMainModel_mouseMode(t *testing.T) {
+func TestModel_mouseMode(t *testing.T) {
 	tests := []struct {
 		name         string
 		mouseEnabled bool
@@ -126,7 +126,7 @@ func newMockSSHConnectMsg() message.RunProcessSSHConnect {
 
 // In this test we check that connecting with the embedded terminal creates a session
 // and switches the layout to the full screen session.
-func TestMainModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
+func TestModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
@@ -141,7 +141,7 @@ func TestMainModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 
 // In this test we check who handles the SSH connect message: the root model opens the session
 // when the embedded terminal is enabled, otherwise the root model runs the OS terminal.
-func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
+func TestModel_Update_RunProcessSSHConnect(t *testing.T) {
 	tests := []struct {
 		name             string
 		embeddedTerminal bool
@@ -180,7 +180,7 @@ func TestMainModel_Update_RunProcessSSHConnect(t *testing.T) {
 
 // In this test we check that connecting to a host while a session is open closes the old
 // session and opens a new one.
-func TestMainModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.T) {
+func TestModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
@@ -198,7 +198,7 @@ func TestMainModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.
 
 // In this test we check that the SSH load config message is handled by the root model,
 // and that the process runs in the background and reports success.
-func TestMainModel_Update_RunProcessSSHLoadConfig(t *testing.T) {
+func TestModel_Update_RunProcessSSHLoadConfig(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	host := hostModel.Host{Address: "localhost"}
 
@@ -209,7 +209,7 @@ func TestMainModel_Update_RunProcessSSHLoadConfig(t *testing.T) {
 
 // In this test we check that the SSH copy ID message is handled by the root model,
 // and that the process runs in the foreground, which means tea.execMsg is returned.
-func TestMainModel_Update_RunProcessSSHCopyID(t *testing.T) {
+func TestModel_Update_RunProcessSSHCopyID(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	host := hostModel.Host{
 		SSHHostConfig: &sshconfig.Config{IdentityFile: "/tmp/id_rsa", Hostname: "localhost"},
@@ -221,7 +221,7 @@ func TestMainModel_Update_RunProcessSSHCopyID(t *testing.T) {
 }
 
 // In this test we check that a foreground process is wrapped into tea.execMsg.
-func TestMainModel_dispatchProcess_Foreground(t *testing.T) {
+func TestModel_dispatchProcess_Foreground(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	validProcess := utils.BuildProcess("echo test") // "echo test" is a cross-platform command
 	validProcess.Stdout = os.Stdout
@@ -235,7 +235,7 @@ func TestMainModel_dispatchProcess_Foreground(t *testing.T) {
 }
 
 // In this test we check that a background process which ends successfully returns RunProcessSuccess.
-func TestMainModel_dispatchProcess_Background_OK(t *testing.T) {
+func TestModel_dispatchProcess_Background_OK(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	command := lo.Ternary(runtime.GOOS == "windows", "cmd /C echo test", "echo test")
 	validProcess := utils.BuildProcess(command)
@@ -248,7 +248,7 @@ func TestMainModel_dispatchProcess_Background_OK(t *testing.T) {
 }
 
 // In this test we check that a background process which fails returns RunProcessErrorOccurred.
-func TestMainModel_dispatchProcess_Background_Fail(t *testing.T) {
+func TestModel_dispatchProcess_Background_Fail(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	invalidProcess := utils.BuildProcess("nonexistent command")
 	invalidProcess.Stdout = &utils.ProcessBufferWriter{}
@@ -263,7 +263,7 @@ func TestMainModel_dispatchProcess_Background_Fail(t *testing.T) {
 // The root model must not change the current view, it sends a message to the sidebar instead.
 // Scenario: the root model receives RunProcessSuccess for every supported process type.
 // Expected: the returned command produces the message which is intended for the sidebar.
-func TestMainModel_handleProcessSuccess(t *testing.T) {
+func TestModel_handleProcessSuccess(t *testing.T) {
 	tests := []struct {
 		name     string
 		msg      message.RunProcessSuccess
@@ -347,7 +347,7 @@ func TestMainModel_handleProcessSuccess(t *testing.T) {
 // Scenario: the root model receives RunProcessErrorOccurred with and without stdout.
 // Expected: the returned command produces message.ProcessCompleteWithOutput with the error text,
 // and the root model does not change the current view.
-func TestMainModel_handleProcessError(t *testing.T) {
+func TestModel_handleProcessError(t *testing.T) {
 	tests := []struct {
 		name     string
 		msg      message.RunProcessErrorOccurred
@@ -384,7 +384,7 @@ func TestMainModel_handleProcessError(t *testing.T) {
 }
 
 // newMockModelWithSession creates the root model, which has a running session in the full screen layout.
-func newMockModelWithSession(t *testing.T) *MainModel {
+func newMockModelWithSession(t *testing.T) *Model {
 	t.Helper()
 
 	appState := MockAppState()
@@ -409,7 +409,7 @@ const mockHostTitle = "Mock Host 1"
 
 // loadSidebar loads the hosts and the groups to the sidebar, as the application does on start,
 // and shows the host list.
-func loadSidebar(model *MainModel) {
+func loadSidebar(model *Model) {
 	var msgs []tea.Msg
 	testutils.CmdToMessage(model.Init(), &msgs)
 	// The commands of the processes are not executed because they block.
@@ -421,7 +421,7 @@ func loadSidebar(model *MainModel) {
 }
 
 // countLogs returns how many times the logger received a message which contains the text.
-func countLogs(model *MainModel, text string) int {
+func countLogs(model *Model, text string) int {
 	logger, _ := model.logger.(*mocklogger.Logger)
 
 	return lo.CountBy(logger.Logs, func(log string) bool {
@@ -431,7 +431,7 @@ func countLogs(model *MainModel, text string) int {
 
 // isGroupListOpenKey sends "z" to the model. The host list answers with the command which opens
 // the group list, so we can tell if the host list received the key.
-func isGroupListOpenKey(model *MainModel) bool {
+func isGroupListOpenKey(model *Model) bool {
 	_, cmd := model.Update(tea.KeyPressMsg{Code: 'z'})
 
 	return cmd != nil && cmd() == message.ViewGroupListOpen{}
@@ -439,7 +439,7 @@ func isGroupListOpenKey(model *MainModel) bool {
 
 // In this test we check that the root view shows the session in the session layout
 // and the sidebar in the sidebar layout.
-func TestMainModel_View_Session(t *testing.T) {
+func TestModel_View_Session(t *testing.T) {
 	model := newMockModelWithSession(t)
 
 	require.Contains(t, model.View().Content, "mock session status")
@@ -453,7 +453,7 @@ func TestMainModel_View_Session(t *testing.T) {
 
 // In this test we check which component receives keyboard and mouse events: the session
 // in the session layout, the sidebar in the sidebar layout.
-func TestMainModel_Update_InputEvent(t *testing.T) {
+func TestModel_Update_InputEvent(t *testing.T) {
 	ctrlC := tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'c'}
 
 	// In this subtest we check that in the session layout keyboard and mouse events go to the
@@ -487,7 +487,7 @@ func TestMainModel_Update_InputEvent(t *testing.T) {
 
 // In this test we check that the sidebar receives non-input messages, such as a host selection,
 // even when the session is shown in full screen, and that the session stays open.
-func TestMainModel_Update_NonInputEvent(t *testing.T) {
+func TestModel_Update_NonInputEvent(t *testing.T) {
 	model := newMockModelWithSession(t)
 
 	// The sidebar receives messages even when it is hidden.
@@ -502,7 +502,7 @@ func TestMainModel_Update_NonInputEvent(t *testing.T) {
 // model closes it, returns to the sidebar layout and the sidebar shows the result.
 // The root model does not change the view itself. It sends messages to the sidebar, so the
 // test delivers the messages returned by Update back to the root model.
-func TestMainModel_Update_SessionEnd(t *testing.T) {
+func TestModel_Update_SessionEnd(t *testing.T) {
 	tests := []struct {
 		name         string
 		msg          tea.Msg
@@ -548,7 +548,7 @@ func TestMainModel_Update_SessionEnd(t *testing.T) {
 
 // In this test we check that the end of another process, such as ssh-copy-id, does not close
 // the running session.
-func TestMainModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
+func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 
 	model.Update(message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHCopyID})
@@ -562,7 +562,7 @@ var ctrlB = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'b'}
 
 // In this test we check that ctrl+b shows the sidebar beside the session, and that
 // ctrl+b again returns to the full screen session.
-func TestMainModel_Update_ToggleSplit(t *testing.T) {
+func TestModel_Update_ToggleSplit(t *testing.T) {
 	model := newMockModelWithSession(t)
 
 	model.Update(ctrlB)
@@ -579,7 +579,7 @@ func TestMainModel_Update_ToggleSplit(t *testing.T) {
 
 // In this test we check that ctrl+b does not open the split layout when there is no session
 // or when the embedded terminal is disabled.
-func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
+func TestModel_Update_ToggleSplit_Unavailable(t *testing.T) {
 	// In this subtest we check that without a session ctrl+b is not intercepted, so the sidebar
 	// receives it and the layout does not change.
 	t.Run("There is no session", func(t *testing.T) {
@@ -608,8 +608,8 @@ func TestMainModel_Update_ToggleSplit_Unavailable(t *testing.T) {
 
 // In this test we check how the root model behaves in the split layout: view, input events,
 // Ctrl+C, other messages, resize, session end and connecting to another host.
-func TestMainModel_Update_Split(t *testing.T) {
-	setup := func(t *testing.T) *MainModel {
+func TestModel_Update_Split(t *testing.T) {
+	setup := func(t *testing.T) *Model {
 		model := newMockModelWithSession(t)
 		model.Update(ctrlB)
 
@@ -698,7 +698,7 @@ func TestMainModel_Update_Split(t *testing.T) {
 
 // In this test we check that in the split layout the user can open the group list with "z",
 // select a group with Enter and return to the host list, while the session stays open.
-func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
+func TestModel_Update_Split_SelectGroup(t *testing.T) {
 	model := newMockModelWithSession(t)
 	session := model.sessions.Selected()
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
@@ -731,7 +731,7 @@ func TestMainModel_Update_Split_SelectGroup(t *testing.T) {
 
 // In this test we check that in the split layout pressing "q" on the host list asks whether
 // to close the application, any other key cancels, and "Y" quits.
-func TestMainModel_Update_Split_Quit(t *testing.T) {
+func TestModel_Update_Split_Quit(t *testing.T) {
 	model := newMockModelWithSession(t)
 	model.Update(ctrlB)
 
@@ -753,7 +753,7 @@ func TestMainModel_Update_Split_Quit(t *testing.T) {
 
 // In this test we check that in the split layout the user can open and close the host edit
 // form, that the form fits the left half of the screen and that the session stays open.
-func TestMainModel_Update_Split_EditHost(t *testing.T) {
+func TestModel_Update_Split_EditHost(t *testing.T) {
 	model := newMockModelWithSession(t)
 	session := model.sessions.Selected()
 	model.Update(ctrlB)
@@ -778,12 +778,12 @@ func TestMainModel_Update_Split_EditHost(t *testing.T) {
 }
 
 // In this test we check that the root model returns the error from the exit message.
-func TestMainModel_ExitError(t *testing.T) {
+func TestModel_ExitError(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
-	require.NoError(t, model.exitError())
+	require.NoError(t, model.ExitError())
 
 	model.Update(message.ExitWithError{Err: errors.New("mock error")})
-	require.EqualError(t, model.exitError(), "mock error")
+	require.EqualError(t, model.ExitError(), "mock error")
 }
 
 func MockAppState() *state.State {

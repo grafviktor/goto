@@ -1,5 +1,5 @@
 // Package ui - contains UI iteraction code.
-package ui
+package root
 
 import (
 	"context"
@@ -49,10 +49,10 @@ func New(
 	storage storage.HostStorage,
 	appState *state.State,
 	log iLogger,
-) MainModel {
+) Model {
 	sidebarModel := sidebar.New(ctx, storage, appState, log)
 
-	return MainModel{
+	return Model{
 		sidebar:  &sidebarModel,
 		sessions: sessionmanager.New(log),
 		appState: appState,
@@ -60,9 +60,9 @@ func New(
 	}
 }
 
-// MainModel is the root UI model. It wraps the sidebar, which contains the host list,
+// Model is the root UI model. It wraps the sidebar, which contains the host list,
 // the group list, the host edit form and the message view.
-type MainModel struct {
+type Model struct {
 	sidebar   *sidebar.Model
 	appState  *state.State
 	logger    iLogger
@@ -74,11 +74,11 @@ type MainModel struct {
 	exitErr   error
 }
 
-func (m *MainModel) Init() tea.Cmd {
+func (m *Model) Init() tea.Cmd {
 	return m.sidebar.Init()
 }
 
-func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		// The root model is the only owner of the real terminal size. Children receive
@@ -122,7 +122,7 @@ func (m *MainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, m.handleNonInputEvent(msg)
 }
 
-func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 	keyMsg, isKey := msg.(tea.KeyPressMsg)
 	hasSessions := m.sessions.HasSessions()
 	if isKey && m.appState.EmbeddedTerminalEnabled && hasSessions && keyMsg.Keystroke() == sessionHostListKey {
@@ -154,7 +154,7 @@ func (m *MainModel) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m *MainModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
+func (m *Model) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	// The split view resizes the sidebar and the session and forwards other messages to both of them.
 	if m.layout == layoutSplit {
 		_, cmd := m.splitView.Update(msg)
@@ -178,7 +178,7 @@ func (m *MainModel) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 
 // handleSessionEnd closes the finished embedded session, if there is one, and
 // resizes the sidebar to the full screen, so it can show the result.
-func (m *MainModel) handleSessionEnd() tea.Cmd {
+func (m *Model) handleSessionEnd() tea.Cmd {
 	if !m.sessions.HasSessions() {
 		return nil
 	}
@@ -193,7 +193,7 @@ func (m *MainModel) handleSessionEnd() tea.Cmd {
 	return resizeCmd
 }
 
-func (m *MainModel) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
+func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 	if msg.ProcessType == constant.ProcessTypeSSHLoadConfig {
 		parsedSSHConfig := sshconfig.Parse(msg.StdOut)
 		m.logger.Debug("[EXEC] Host SSH config loaded: %+v", *parsedSSHConfig)
@@ -224,7 +224,7 @@ func (m *MainModel) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd 
 	return nil
 }
 
-func (m *MainModel) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd {
+func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd {
 	var errMsg string
 	if !utils.StringEmpty(&msg.StdOut) {
 		errMsg = fmt.Sprintf("%s\nDetails: %s", msg.StdErr, msg.StdOut)
@@ -245,7 +245,7 @@ func (m *MainModel) handleProcessError(msg message.RunProcessErrorOccurred) tea.
 }
 
 // openSplit shows the sidebar beside the session. The sidebar receives all input events until it is closed.
-func (m *MainModel) openSplit() tea.Cmd {
+func (m *Model) openSplit() tea.Cmd {
 	m.logger.Debug("[UI] Show the sidebar beside the SSH session")
 	m.splitView = splitview.New(m.appState, m.sidebar, m.sessions)
 	m.sessions.Blur()
@@ -255,7 +255,7 @@ func (m *MainModel) openSplit() tea.Cmd {
 }
 
 // closeSplit hides the sidebar and shows the session in full screen.
-func (m *MainModel) closeSplit() tea.Cmd {
+func (m *Model) closeSplit() tea.Cmd {
 	m.logger.Debug("[UI] Hide the sidebar beside the SSH session")
 	m.splitView = nil
 	m.sessions.Focus()
@@ -271,7 +271,7 @@ func (m *MainModel) closeSplit() tea.Cmd {
 	return tea.Batch(sidebarCmd, sessionCmd)
 }
 
-func (m *MainModel) View() tea.View {
+func (m *Model) View() tea.View {
 	var content tea.View
 	switch m.layout {
 	case layoutSession:
@@ -294,7 +294,7 @@ func (m *MainModel) View() tea.View {
 	return view
 }
 
-func (m *MainModel) mouseMode() tea.MouseMode {
+func (m *Model) mouseMode() tea.MouseMode {
 	if m.appState.MouseEnabled {
 		// Do not use MouseModeCellMotion, as it's buggy. For instance,
 		// If you press right mouse button, you will not be able to select
@@ -311,7 +311,7 @@ func (m *MainModel) mouseMode() tea.MouseMode {
 	return tea.MouseModeNone
 }
 
-func (m *MainModel) updateViewPort(w, h int) tea.Model {
+func (m *Model) updateViewPort(w, h int) tea.Model {
 	if !m.ready {
 		m.ready = true
 		m.viewport = viewport.New(viewport.WithWidth(m.appState.Width), viewport.WithHeight(m.appState.Height))
@@ -323,7 +323,7 @@ func (m *MainModel) updateViewPort(w, h int) tea.Model {
 	return m
 }
 
-func (m *MainModel) dispatchProcess(
+func (m *Model) dispatchProcess(
 	processType constant.ProcessType,
 	process *exec.Cmd,
 	inBackground,
@@ -388,14 +388,14 @@ func (m *MainModel) dispatchProcess(
 	return tea.ExecProcess(process, onProcessExitCallback)
 }
 
-func (m *MainModel) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
+func (m *Model) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
 	process := utils.BuildProcessInterceptStdErr(msg.Host.CmdSSHConnect())
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 
 	return m.dispatchProcess(constant.ProcessTypeSSHConnect, process, false, false)
 }
 
-func (m *MainModel) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig) tea.Cmd {
+func (m *Model) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig) tea.Cmd {
 	m.logger.Debug("[EXEC] Read ssh configuration for host: '%+v'", msg.Host)
 	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHConfig())
 	m.logger.Info("[EXEC] Run process: %q", process.String())
@@ -404,7 +404,7 @@ func (m *MainModel) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadCo
 	return m.dispatchProcess(constant.ProcessTypeSSHLoadConfig, process, true, true)
 }
 
-func (m *MainModel) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cmd {
+func (m *Model) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cmd {
 	identityFile, hostname := msg.Host.SSHHostConfig.IdentityFile, msg.Host.SSHHostConfig.Hostname
 	m.logger.Debug("[EXEC] Copy ssh-key '%s.pub' to host %q", identityFile, hostname)
 	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHCopyID())
@@ -414,7 +414,7 @@ func (m *MainModel) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) te
 	return m.dispatchProcess(constant.ProcessTypeSSHCopyID, process, false, false)
 }
 
-func (m *MainModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
+func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
 	process := utils.BuildProcess(msg.Host.CmdSSHConnect())
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
@@ -428,7 +428,7 @@ func (m *MainModel) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.Ru
 	return cmd
 }
 
-func (m *MainModel) formatSessionStatus(group, host, alias string) string {
+func (m *Model) formatSessionStatus(group, host, alias string) string {
 	var sb strings.Builder
 	if !utils.StringEmpty(&group) {
 		fmt.Fprintf(&sb, "Group: %s • ", group)
@@ -444,7 +444,7 @@ func (m *MainModel) formatSessionStatus(group, host, alias string) string {
 }
 
 // closeSession stops the embedded SSH session, if there is one, and returns to the sidebar layout.
-func (m *MainModel) closeSession() {
+func (m *Model) closeSession() {
 	if !m.sessions.HasSessions() {
 		return
 	}
@@ -455,7 +455,7 @@ func (m *MainModel) closeSession() {
 	m.layout = layoutSidebar
 }
 
-// exitError returns an error which closed the application, if any.
-func (m *MainModel) exitError() error {
+// ExitError returns an error which closed the application, if any.
+func (m *Model) ExitError() error {
 	return m.exitErr
 }
