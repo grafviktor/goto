@@ -96,7 +96,7 @@ func (m *Model) topRowView(title string) string {
 	return m.styles.topRow.Width(m.width).Render(title)
 }
 
-// topRowHeight is one text line and the border below it.
+// topRowHeight is one text line.
 func (m *Model) topRowHeight() int {
 	return lipgloss.Height(m.topRowView(""))
 }

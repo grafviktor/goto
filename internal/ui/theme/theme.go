@@ -288,14 +288,14 @@ type SessionManagerStyles struct {
 	TopRow lipgloss.Style
 }
 
-// sessionManagerStyles uses the key map footer colours and padding, but draws the border below the row.
+// sessionManagerStyles uses the colour of the selected host title in the host list. The left padding
+// takes the place of the selected title border and the padding, so the text lines up with the list items.
 func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 	return SessionManagerStyles{
 		TopRow: lipgloss.NewStyle().
-			Padding(0, 1).
-			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
-			Border(lipgloss.NormalBorder(), false, false, true, false).
-			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
+			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Foreground(t.Colors.TextColorTitle.toLipgloss()).
+			Padding(0, 1),
 	}
 }
 

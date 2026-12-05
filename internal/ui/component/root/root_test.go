@@ -209,7 +209,7 @@ func newMockSSHConnectMsgWithTitle(title string) message.RunProcessSSHConnect {
 
 // In this test we check that the session layout shows the host title in the top row.
 // User steps: 1) the window is 80x24; 2) the user connects to the host with the embedded terminal.
-// Expected: the first line is the host title (not the hostname), the second line is the border below it,
+// Expected: the first line is the host title (not the hostname), the border is not drawn,
 // the terminal follows, and the status line stays in the last line of the window.
 func TestModel_View_SessionTopRow(t *testing.T) {
 	appState := MockAppState()
@@ -224,7 +224,8 @@ func TestModel_View_SessionTopRow(t *testing.T) {
 	require.Len(t, lines, 24)
 	require.Contains(t, lines[0], "My Server")
 	require.NotContains(t, lines[0], "localhost")
-	require.Contains(t, lines[1], "─")
+	require.NotContains(t, lines[0], "─")
+	require.NotContains(t, lines[1], "My Server")
 	require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
 }
 

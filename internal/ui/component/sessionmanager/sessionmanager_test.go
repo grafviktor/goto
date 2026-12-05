@@ -127,9 +127,9 @@ func TestModel_CloseAll(t *testing.T) {
 	require.NotPanics(t, manager.CloseAll)
 }
 
-// In this test we check that the top row shows the title with a border line below it, above the terminal.
+// In this test we check that the top row shows the title above the terminal.
 // Scenario: add a session with a title which differs from the status text.
-// Expected: the first line is the title, the second line is the border, the terminal follows.
+// Expected: the first line is the title and has no border, the terminal follows.
 // The whole view keeps the requested height.
 func TestModel_View_TopRow(t *testing.T) {
 	manager := newManagerWithSession(t)
@@ -138,8 +138,8 @@ func TestModel_View_TopRow(t *testing.T) {
 	lines := strings.Split(content, "\n")
 
 	require.Contains(t, lines[0], "title")
-	require.Contains(t, lines[1], "─")
-	require.NotContains(t, lines[2], "title")
+	require.NotContains(t, lines[0], "─")
+	require.NotContains(t, lines[1], "title")
 	require.Equal(t, 24, lipgloss.Height(content))
 }
 
