@@ -420,7 +420,8 @@ func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunPro
 	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
 
 	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
-	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, statusText, commandAndArgs...)
+	title := msg.Host.Title
+	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, title, statusText, commandAndArgs...)
 	if m.sessions.HasSessions() {
 		m.layout = layoutSession
 	}
@@ -435,10 +436,6 @@ func (m *Model) formatSessionStatus(group, host, alias string) string {
 	}
 
 	fmt.Fprintf(&sb, "Host: %s", host)
-
-	if host != alias {
-		fmt.Fprintf(&sb, " • Alias: %s", alias)
-	}
 
 	return sb.String()
 }

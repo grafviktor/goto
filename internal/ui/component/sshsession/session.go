@@ -36,6 +36,7 @@ type Model struct {
 	command                     string
 	stdErr                      io.Writer
 	styles                      styles
+	title                       string
 	statusLineText              string
 	defaultNotificationAreaText string
 	currentNotificationAreaText string
@@ -175,6 +176,16 @@ func (m *Model) statusView() string {
 	gap := strings.Repeat(" ", gapSize)
 	status := lipgloss.JoinHorizontal(lipgloss.Top, m.statusLineText, gap, m.currentNotificationAreaText)
 	return m.styles.footer.Render(status)
+}
+
+// SetTitle sets the title of the remote machine. The session manager shows it in the top row.
+func (m *Model) SetTitle(title string) {
+	m.title = title
+}
+
+// Title returns the title of the remote machine.
+func (m *Model) Title() string {
+	return m.title
 }
 
 func (m *Model) SetStatus(status string) {

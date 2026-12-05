@@ -64,26 +64,28 @@ type Theme struct {
 
 // AppStyles contains all computed styles for the application.
 type AppStyles struct {
-	Input        InputStyles
-	List         list.Styles
-	ListDelegate list.DefaultItemStyles
-	ListHelp     help.Styles
-	EditForm     EditForm
-	ListExtra    ListExtraStyles
-	SplitView    SplitViewStyles
-	SSHSession   SSHSessionStyles
+	Input          InputStyles
+	List           list.Styles
+	ListDelegate   list.DefaultItemStyles
+	ListHelp       help.Styles
+	EditForm       EditForm
+	ListExtra      ListExtraStyles
+	SplitView      SplitViewStyles
+	SSHSession     SSHSessionStyles
+	SessionManager SessionManagerStyles
 }
 
 func (t *Theme) computeStyles() {
 	t.Styles = AppStyles{
-		Input:        t.inputStyles(),
-		ListExtra:    t.listExtraStyles(),
-		List:         t.listStyles(),
-		ListDelegate: t.listDelegateStyles(),
-		ListHelp:     t.listHelpStyles(),
-		EditForm:     t.editFormStyles(),
-		SplitView:    t.splitViewStyles(),
-		SSHSession:   t.sshSessionStyles(),
+		Input:          t.inputStyles(),
+		ListExtra:      t.listExtraStyles(),
+		List:           t.listStyles(),
+		ListDelegate:   t.listDelegateStyles(),
+		ListHelp:       t.listHelpStyles(),
+		EditForm:       t.editFormStyles(),
+		SplitView:      t.splitViewStyles(),
+		SSHSession:     t.sshSessionStyles(),
+		SessionManager: t.sessionManagerStyles(),
 	}
 }
 
@@ -278,6 +280,21 @@ func (t *Theme) sshSessionStyles() SSHSessionStyles {
 			Padding(0, 1).
 			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Border(lipgloss.NormalBorder(), true, false, false, false).
+			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
+	}
+}
+
+type SessionManagerStyles struct {
+	TopRow lipgloss.Style
+}
+
+// sessionManagerStyles uses the key map footer colours and padding, but draws the border below the row.
+func (t *Theme) sessionManagerStyles() SessionManagerStyles {
+	return SessionManagerStyles{
+		TopRow: lipgloss.NewStyle().
+			Padding(0, 1).
+			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Border(lipgloss.NormalBorder(), false, false, true, false).
 			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
 	}
 }

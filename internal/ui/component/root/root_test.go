@@ -196,6 +196,76 @@ func TestModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.T) {
 	require.Equal(t, layoutSession, model.layout)
 }
 
+// newMockSSHConnectMsgWithTitle creates a connect message for a host whose title differs from its hostname.
+func newMockSSHConnectMsgWithTitle(title string) message.RunProcessSSHConnect {
+	return message.RunProcessSSHConnect{
+		Host: hostModel.Host{
+			Title:         title,
+			Address:       "localhost",
+			SSHHostConfig: &sshconfig.Config{Hostname: "localhost"},
+		},
+	}
+}
+
+// In this test we check that the session layout shows the host title in the top row.
+// User steps: 1) the window is 80x24; 2) the user connects to the host with the embedded terminal.
+// Expected: the first line is the host title (not the hostname), the second line is the border below it,
+// the terminal follows, and the status line stays in the last line of the window.
+func TestModel_View_SessionTopRow(t *testing.T) {
+	appState := MockAppState()
+	appState.EmbeddedTerminalEnabled = true
+	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+	t.Cleanup(model.closeSession)
+	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	model.Update(newMockSSHConnectMsgWithTitle("My Server"))
+
+	lines := strings.Split(model.View().Content, "\n")
+	require.Len(t, lines, 24)
+	require.Contains(t, lines[0], "My Server")
+	require.NotContains(t, lines[0], "localhost")
+	require.Contains(t, lines[1], "─")
+	require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
+}
+
+// In this test we check that connecting to another host replaces the title in the top row.
+// User steps: 1) the user connects to the first host; 2) the user connects to the second host.
+// Expected: the top row shows the title of the second host only.
+func TestModel_View_SessionTopRow_ReplacedSession(t *testing.T) {
+	appState := MockAppState()
+	appState.EmbeddedTerminalEnabled = true
+	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+	t.Cleanup(model.closeSession)
+	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	model.Update(newMockSSHConnectMsgWithTitle("First Host"))
+
+	model.Update(newMockSSHConnectMsgWithTitle("Second Host"))
+
+	topRow := strings.Split(model.View().Content, "\n")[0]
+	require.Contains(t, topRow, "Second Host")
+	require.NotContains(t, topRow, "First Host")
+}
+
+// In this test we check that the terminal height accounts for the top row, initially and after a resize.
+// User steps: 1) the user connects in a 80x24 window; 2) the user resizes the window to 100x30.
+// Expected: the rendered session always has the height of the window, so nothing is cut off or hidden.
+func TestModel_View_SessionTopRow_Sizes(t *testing.T) {
+	appState := MockAppState()
+	appState.EmbeddedTerminalEnabled = true
+	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+	t.Cleanup(model.closeSession)
+	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	model.Update(newMockSSHConnectMsgWithTitle("My Server"))
+	require.Equal(t, 24, lipgloss.Height(model.View().Content))
+
+	model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+
+	lines := strings.Split(model.View().Content, "\n")
+	require.Len(t, lines, 30)
+	require.Contains(t, lines[0], "My Server")
+	require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
+}
+
 // In this test we check that the SSH load config message is handled by the root model,
 // and that the process runs in the background and reports success.
 func TestModel_Update_RunProcessSSHLoadConfig(t *testing.T) {
@@ -397,7 +467,7 @@ func newMockModelWithSession(t *testing.T) *Model {
 
 	// AddSession initialises the session, which starts the goroutine that forwards the key presses
 	// to the process. Without it, sending a key blocks.
-	_ = model.sessions.AddSession(appState.Width, appState.Height, "mock session status", "sleep", "30")
+	_ = model.sessions.AddSession(appState.Width, appState.Height, "mock title", "mock session status", "sleep", "30")
 	require.True(t, model.sessions.HasSessions())
 	model.layout = layoutSession
 	t.Cleanup(model.closeSession)

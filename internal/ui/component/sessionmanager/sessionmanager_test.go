@@ -2,6 +2,7 @@ package sessionmanager
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -19,7 +20,7 @@ func newManagerWithSession(t *testing.T) *Model {
 
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(80, 24, "mock status", "sleep", "30")
+	manager.AddSession(80, 24, "title", "mock status", "sleep", "30")
 	require.True(t, manager.HasSessions())
 
 	return manager
@@ -60,7 +61,7 @@ func TestModel_AddSession_ReplacesExistingSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 	previous := manager.Selected()
 
-	manager.AddSession(80, 24, "second status", "sleep", "30")
+	manager.AddSession(80, 24, "title", "second status", "sleep", "30")
 
 	require.True(t, previous.Closed())
 	require.NotSame(t, previous, manager.Selected())
@@ -75,7 +76,7 @@ func TestModel_AddSession_ReplacesExistingSession(t *testing.T) {
 func TestModel_AddSession_Error(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 
-	cmd := manager.AddSession(80, 24, "status", "no_such_binary", "test")
+	cmd := manager.AddSession(80, 24, "title", "status", "no_such_binary", "test")
 
 	require.False(t, manager.HasSessions())
 	require.NotNil(t, cmd)
@@ -124,4 +125,72 @@ func TestModel_CloseAll(t *testing.T) {
 	require.False(t, manager.HasSessions())
 	require.Nil(t, manager.Selected())
 	require.NotPanics(t, manager.CloseAll)
+}
+
+// In this test we check that the top row shows the title with a border line below it, above the terminal.
+// Scenario: add a session with a title which differs from the status text.
+// Expected: the first line is the title, the second line is the border, the terminal follows.
+// The whole view keeps the requested height.
+func TestModel_View_TopRow(t *testing.T) {
+	manager := newManagerWithSession(t)
+
+	content := manager.View().Content
+	lines := strings.Split(content, "\n")
+
+	require.Contains(t, lines[0], "title")
+	require.Contains(t, lines[1], "─")
+	require.NotContains(t, lines[2], "title")
+	require.Equal(t, 24, lipgloss.Height(content))
+}
+
+// In this test we check that a long title is truncated and does not wrap.
+// Scenario: add a session with a title which is wider than the window, then make the window narrower.
+// Expected: the view height does not change and the top row is not wider than the window.
+func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	longTitle := strings.Repeat("a long title ", 10)
+	manager.AddSession(40, 24, longTitle, "status", "sleep", "30")
+
+	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
+	topRow := strings.Split(manager.View().Content, "\n")[0]
+	require.Equal(t, 40, lipgloss.Width(topRow))
+
+	manager.Update(tea.WindowSizeMsg{Width: 30, Height: 24})
+
+	content := manager.View().Content
+	require.Equal(t, 24, lipgloss.Height(content))
+	topRow = strings.Split(content, "\n")[0]
+	require.Equal(t, 30, lipgloss.Width(topRow))
+	require.Contains(t, topRow, "a long")
+}
+
+// In this test we check that the top row height is subtracted from the height of the session.
+// Scenario: add a session and resize the window several times.
+// Expected: the rendered height always equals the window height, so the status line stays at the bottom.
+func TestModel_Update_WindowSizeMsg_TopRowHeight(t *testing.T) {
+	manager := newManagerWithSession(t)
+
+	for _, height := range []int{24, 10, 40} {
+		manager.Update(tea.WindowSizeMsg{Width: 80, Height: height})
+
+		lines := strings.Split(manager.View().Content, "\n")
+		require.Len(t, lines, height)
+		require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
+	}
+}
+
+// In this test we check that the cursor is moved down by the height of the top row.
+// Scenario: add a session and compare the cursor of the manager with the cursor of the session.
+// Expected: the Y position of the manager cursor is greater by the top row height, X is the same.
+func TestModel_View_CursorShift(t *testing.T) {
+	manager := newManagerWithSession(t)
+	sessionCursor := manager.Selected().View().Cursor
+	require.NotNil(t, sessionCursor)
+
+	cursor := manager.View().Cursor
+
+	require.NotNil(t, cursor)
+	require.Equal(t, sessionCursor.X, cursor.X)
+	require.Equal(t, sessionCursor.Y+manager.topRowHeight(), cursor.Y)
 }

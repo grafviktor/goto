@@ -3,6 +3,7 @@ package sessionmanager
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/ui/component/sshsession"
@@ -18,11 +19,16 @@ type iLogger interface {
 type Model struct {
 	sessions []*sshsession.Model
 	selected int
+	width    int
+	styles   styles
 	logger   iLogger
 }
 
 func New(log iLogger) *Model {
-	return &Model{logger: log}
+	return &Model{
+		logger: log,
+		styles: defaultStyles(),
+	}
 }
 
 // Init does nothing, because a session is initialised when it is added.
@@ -31,7 +37,13 @@ func (m *Model) Init() tea.Cmd {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg.(type) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		// The top row takes some lines, sessions get the rest.
+		msg.Height -= m.topRowHeight()
+
+		return m, m.updateSessions(msg)
 	case tea.KeyMsg, tea.MouseMsg:
 		selected := m.Selected()
 		if selected == nil {
@@ -41,16 +53,20 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		_, cmd := selected.Update(msg)
 		return m, cmd
 	default:
-		// Sessions receive non-input messages in the background as well. For instance,
-		// they need the window size and the message which tells that the process has ended.
-		var cmds []tea.Cmd
-		for _, session := range m.sessions {
-			_, cmd := session.Update(msg)
-			cmds = append(cmds, cmd)
-		}
-
-		return m, tea.Batch(cmds...)
+		return m, m.updateSessions(msg)
 	}
+}
+
+// updateSessions sends a message to all sessions. Sessions receive non-input messages in the background
+// as well. For instance, they need the window size and the message which tells that the process has ended.
+func (m *Model) updateSessions(msg tea.Msg) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, session := range m.sessions {
+		_, cmd := session.Update(msg)
+		cmds = append(cmds, cmd)
+	}
+
+	return tea.Batch(cmds...)
 }
 
 func (m *Model) View() tea.View {
@@ -59,14 +75,39 @@ func (m *Model) View() tea.View {
 		return tea.NewView("")
 	}
 
-	return selected.View()
+	topRow := m.topRowView(selected.Title())
+	sessionView := selected.View()
+	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Top, topRow, sessionView.Content))
+	if sessionView.Cursor != nil {
+		// The session does not know about the top row, so move the cursor down.
+		v.Cursor = sessionView.Cursor
+		v.Cursor.Y += lipgloss.Height(topRow)
+	}
+
+	return v
+}
+
+// topRowView renders the row above the session. Add more items here when more sessions are supported.
+func (m *Model) topRowView(title string) string {
+	availableWidth := m.width - m.styles.topRow.GetHorizontalFrameSize()
+	// Truncate the title, otherwise a long title wraps and breaks the layout.
+	title = lipgloss.NewStyle().MaxWidth(max(availableWidth, 0)).Render(title)
+
+	return m.styles.topRow.Width(m.width).Render(title)
+}
+
+// topRowHeight is one text line and the border below it.
+func (m *Model) topRowHeight() int {
+	return lipgloss.Height(m.topRowView(""))
 }
 
 // AddSession creates a session, adds it to the list and selects it. A session which is already
 // in the list is closed first, because only one session is supported for now.
-func (m *Model) AddSession(width, height int, status string, commandAndArgs ...string) tea.Cmd {
+func (m *Model) AddSession(width, height int, title, status string, commandAndArgs ...string) tea.Cmd {
 	m.CloseAll()
 
+	m.width = width
+	height -= m.topRowHeight()
 	session, err := sshsession.New(width, height, m.logger, commandAndArgs...)
 	if err != nil {
 		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)
@@ -77,6 +118,7 @@ func (m *Model) AddSession(width, height int, status string, commandAndArgs ...s
 		})
 	}
 
+	session.SetTitle(title)
 	session.SetStatus(status)
 	m.sessions = append(m.sessions, &session)
 	m.selected = len(m.sessions) - 1
