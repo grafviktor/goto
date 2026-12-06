@@ -1,4 +1,4 @@
-package sshsession
+package session
 
 import (
 	"charm.land/lipgloss/v2"
@@ -11,7 +11,7 @@ type styles struct {
 }
 
 func defaultStyles() styles {
-	theme := theme.Get().Styles.SSHSession
+	theme := theme.Get().Styles.Session
 
 	return styles{
 		footer: theme.Footer,

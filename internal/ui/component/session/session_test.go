@@ -1,4 +1,4 @@
-package sshsession
+package session
 
 import (
 	"errors"

@@ -71,7 +71,7 @@ type AppStyles struct {
 	EditForm       EditForm
 	ListExtra      ListExtraStyles
 	SplitView      SplitViewStyles
-	SSHSession     SSHSessionStyles
+	Session        SessionStyles
 	SessionManager SessionManagerStyles
 }
 
@@ -84,7 +84,7 @@ func (t *Theme) computeStyles() {
 		ListHelp:       t.listHelpStyles(),
 		EditForm:       t.editFormStyles(),
 		SplitView:      t.splitViewStyles(),
-		SSHSession:     t.sshSessionStyles(),
+		Session:        t.sessionStyles(),
 		SessionManager: t.sessionManagerStyles(),
 	}
 }
@@ -270,12 +270,12 @@ func (t *Theme) editFormStyles() EditForm {
 	return s
 }
 
-type SSHSessionStyles struct {
+type SessionStyles struct {
 	Footer lipgloss.Style
 }
 
-func (t *Theme) sshSessionStyles() SSHSessionStyles {
-	return SSHSessionStyles{
+func (t *Theme) sessionStyles() SessionStyles {
+	return SessionStyles{
 		Footer: lipgloss.NewStyle().
 			Padding(0, 1).
 			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).

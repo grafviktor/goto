@@ -6,7 +6,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/grafviktor/goto/internal/constant"
-	"github.com/grafviktor/goto/internal/ui/component/sshsession"
+	"github.com/grafviktor/goto/internal/ui/component/session"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -17,7 +17,7 @@ type iLogger interface {
 
 // Model keeps the list of embedded SSH sessions. In the first milestone, the list holds one session at most.
 type Model struct {
-	sessions []*sshsession.Model
+	sessions []*session.Model
 	selected int
 	width    int
 	styles   styles
@@ -143,7 +143,7 @@ func (m *Model) AddSession(width, height int, title, status string, commandAndAr
 
 	m.width = width
 	height -= m.topRowHeight()
-	session, err := sshsession.New(width, height, m.logger, commandAndArgs...)
+	newSession, err := session.New(width, height, m.logger, commandAndArgs...)
 	if err != nil {
 		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)
 		return message.TeaCmd(message.RunProcessErrorOccurred{
@@ -153,17 +153,17 @@ func (m *Model) AddSession(width, height int, title, status string, commandAndAr
 		})
 	}
 
-	session.SetTitle(title)
-	session.SetStatus(status)
-	m.sessions = append(m.sessions, &session)
+	newSession.SetTitle(title)
+	newSession.SetStatus(status)
+	m.sessions = append(m.sessions, &newSession)
 	m.selected = len(m.sessions) - 1
 	m.logger.Info("[EXEC] Open the embedded SSH session.")
 
-	return session.Init()
+	return newSession.Init()
 }
 
 // Selected returns the selected session, or nil if there are no sessions.
-func (m *Model) Selected() *sshsession.Model {
+func (m *Model) Selected() *session.Model {
 	if m.selected < 0 || m.selected >= len(m.sessions) {
 		return nil
 	}
