@@ -514,3 +514,124 @@ func TestModel_Update_SessionClosed_UnknownSession(t *testing.T) {
 	require.Nil(t, cmd)
 	require.Len(t, manager.sessions, 1)
 }
+
+// topRowOf returns the first line of the view without the escape sequences.
+func topRowOf(manager *Model) string {
+	return stripANSI(strings.Split(manager.View().Content, "\n")[0])
+}
+
+// In this test we check that long titles are shortened, not wrapped, when several sessions are open.
+// Scenario: add three sessions with long titles to a window which is 40 columns wide.
+// Expected: the top row is one line of exactly the window width, the titles are shortened with an ellipsis,
+// the selected title is still recognisable by its beginning, the view keeps the window height.
+func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	manager.AddSession(40, 24, "alpha-"+strings.Repeat("a", 40), "status", "sleep", "30")
+	manager.AddSession(40, 24, "beta-"+strings.Repeat("b", 40), "status", "sleep", "30")
+	manager.AddSession(40, 24, "gamma-"+strings.Repeat("c", 40), "status", "sleep", "30")
+
+	content := manager.View().Content
+	topRow := topRowOf(manager)
+
+	require.Equal(t, 24, lipgloss.Height(content))
+	require.Equal(t, 40, lipgloss.Width(topRow))
+	require.Equal(t, 1, lipgloss.Height(topRow))
+	require.Equal(t, 3, strings.Count(topRow, titleEllipsis))
+	require.Contains(t, topRow, "alpha-")
+	require.Contains(t, topRow, "beta-")
+	require.Contains(t, topRow, "gamma-")
+}
+
+// In this test we check that titles which fit are not shortened.
+// Scenario: add two sessions with short titles to a wide window.
+// Expected: both titles are shown in full, no ellipsis.
+func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "status")
+	addSession(t, manager, "beta", "status")
+
+	topRow := topRowOf(manager)
+
+	require.Contains(t, topRow, "alpha")
+	require.Contains(t, topRow, "beta")
+	require.NotContains(t, topRow, titleEllipsis)
+}
+
+// In this test we check that many sessions do not break the layout.
+// Scenario: add 12 sessions to a window which is 30 columns wide (the tab frames take 24 columns), then
+// make the window so narrow that the tab frames do not fit.
+// Expected: in both cases the top row is one line of exactly the window width and the view keeps the window height.
+func TestModel_View_TopRow_ManySessions(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	for i := range 12 {
+		manager.AddSession(30, 24, "session number "+strings.Repeat("x", i), "status", "sleep", "30")
+	}
+
+	require.Equal(t, 30, lipgloss.Width(topRowOf(manager)))
+	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
+
+	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})
+
+	// The status line of a session is wider than the window, so check the top row itself.
+	topRow := manager.topRowView()
+	require.Equal(t, 10, lipgloss.Width(topRow))
+	require.Equal(t, 1, lipgloss.Height(topRow))
+	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
+}
+
+// In this test we check that the window size and the number of sessions do not change the height of the view.
+// User steps: 1) the user has one session; 2) opens a second and a third one with long titles;
+// 3) makes the window narrower; 4) two sessions end.
+// Expected after each step: the top row is one line of the window width, the view height equals the window height.
+func TestModel_View_TopRow_HeightStaysSame(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	longTitle := strings.Repeat("a long title ", 5)
+	first := addSession(t, manager, longTitle, "status")
+	assertRow := func(width int) {
+		t.Helper()
+
+		require.Equal(t, width, lipgloss.Width(topRowOf(manager)))
+		require.Equal(t, 24, lipgloss.Height(manager.View().Content))
+	}
+	assertRow(80)
+
+	second := addSession(t, manager, longTitle, "status")
+	third := addSession(t, manager, longTitle, "status")
+	assertRow(80)
+
+	manager.Update(tea.WindowSizeMsg{Width: 35, Height: 24})
+	assertRow(35)
+
+	closeSession(manager, second)
+	closeSession(manager, third)
+	assertRow(35)
+	require.Same(t, first, manager.Selected())
+}
+
+// In this test we check that the cursor and the mouse still line up with the terminal when titles are shortened.
+// Scenario: add two sessions with long titles to a narrow window, check the cursor shift and drag over the first line.
+// Expected: the cursor is one line lower than in the session, the selection covers the first terminal line.
+func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	longTitle := strings.Repeat("a long title ", 5)
+	manager.AddSession(30, 24, longTitle, "status", "sleep", "30")
+	secondCmd := manager.AddSession(30, 24, longTitle, "status", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	waitForText(t, manager.Selected(), secondCmd, "BBB")
+	sessionCursor := manager.Selected().View().Cursor
+	require.NotNil(t, sessionCursor)
+
+	cursor := manager.View().Cursor
+	cmd := dragMouse(manager, 0, 2, 1)
+
+	require.NotNil(t, cursor)
+	require.Equal(t, sessionCursor.Y+1, cursor.Y)
+	require.NotNil(t, cmd)
+	selected, ok := cmd().(termview.TextSelectedMsg)
+	require.True(t, ok)
+	require.Equal(t, "BBB", selected.Text)
+}

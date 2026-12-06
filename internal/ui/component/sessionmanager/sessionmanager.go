@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/grafviktor/termview"
 
 	"github.com/grafviktor/goto/internal/constant"
@@ -18,6 +19,9 @@ type iLogger interface {
 	Debug(format string, args ...any)
 	Info(format string, args ...any)
 }
+
+// titleEllipsis marks a title which was shortened.
+const titleEllipsis = "…"
 
 // Model keeps the list of embedded SSH sessions in the order in which they were started.
 // Only the selected session is focused and receives the input.
@@ -130,10 +134,16 @@ func (m *Model) View() tea.View {
 }
 
 // topRowView renders the row above the session. It shows the title of each session, the selected one is highlighted.
+// The row is always one line of the window width. Titles are shortened when they do not fit, and if there
+// are too many sessions, the tabs on the right are cut off.
 func (m *Model) topRowView() string {
 	if len(m.sessions) <= 1 {
 		return m.singleTitleView()
 	}
+
+	// Each tab gets an equal part of the row. Both title styles have the same horizontal padding.
+	frameSize := m.styles.title.GetHorizontalFrameSize()
+	maxTitleWidth := max(m.width/len(m.sessions)-frameSize, 0)
 
 	var titles []string
 	for i, session := range m.sessions {
@@ -141,11 +151,12 @@ func (m *Model) topRowView() string {
 		if i == m.selected {
 			style = m.styles.selectedTitle
 		}
-		titles = append(titles, style.Render(session.Title()))
+		title := ansi.Truncate(session.Title(), maxTitleWidth, titleEllipsis)
+		titles = append(titles, style.Render(title))
 	}
 
 	row := strings.Join(titles, "")
-	// Truncate the row, otherwise it wraps and breaks the layout.
+	// There is no room even for empty tabs. Cut the row, otherwise it wraps and breaks the layout.
 	row = lipgloss.NewStyle().MaxWidth(max(m.width, 0)).Render(row)
 	gapWidth := max(m.width-lipgloss.Width(row), 0)
 	gap := m.styles.topRow.UnsetPadding().Render(strings.Repeat(" ", gapWidth))
