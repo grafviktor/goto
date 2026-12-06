@@ -28,6 +28,10 @@ type iLogger interface {
 }
 
 const (
+	modeCloseApp             = "closeApp"
+	modeDefault              = ""
+	defaultListTitle         = "select group"
+	closeAppTitle            = "close app? (y/N)"
 	noGroupSelected          = "~ all ~"
 	timeToWaitForSecondClick = 500 * time.Millisecond
 )
@@ -42,6 +46,8 @@ type Model struct {
 	logger           iLogger
 	styles           styles
 	additionalKeyMap *keyMap
+	// mode is modeCloseApp when the model waits for the user to confirm the application exit.
+	mode string
 	// For handling double click
 	waitForSecondClick bool
 }
@@ -81,7 +87,7 @@ func New(_ context.Context, repo storage.HostStorage, appState *state.State, log
 		styles:   styles,
 	}
 
-	m.Title = "select group"
+	m.Title = defaultListTitle
 
 	m.additionalKeyMap = newKeyMap()
 	m.AdditionalShortHelpKeys = m.additionalKeyMap.ShortHelp
@@ -108,9 +114,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.logger.Debug("[UI] Set group list size: %d %d", m.Width(), m.Height())
 		return m, nil
 	case tea.KeyPressMsg:
+		if m.mode != modeDefault {
+			// The key is consumed by the confirmation. The list must not handle it.
+			return m, m.handleKeyEventWhenModeEnabled(msg)
+		}
+
 		cmd = m.handleKeyboardEvent(msg)
 		cmds = append(cmds, cmd)
 	case tea.MouseMsg:
+		if m.mode != modeDefault {
+			m.logger.Debug("[UI] Ignore the mouse event while in %s mode.", m.mode)
+			return m, nil
+		}
+
 		return m, m.handleMouseMsg(msg)
 	case msgSecondClickTimeOut:
 		m.logger.Debug("[UI] Second click timeout. Stay on the focused group.")
@@ -157,11 +173,27 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 		return m.handleDeselectGroup()
 	case key.Matches(msg, m.additionalKeyMap.quitApp):
 		if m.FilterState() != list.Filtering {
-			m.logger.Info("[UI] Quit key. Exit the application.")
-			return tea.Quit
+			m.logger.Debug("[UI] Receive Q key. Ask user for confirmation to close the app.")
+			m.mode = modeCloseApp
+			m.Title = closeAppTitle
 		}
 	}
 
+	return nil
+}
+
+func (m *Model) handleKeyEventWhenModeEnabled(msg tea.KeyPressMsg) tea.Cmd {
+	previousMode := m.mode
+	m.mode = modeDefault
+	m.Title = defaultListTitle
+
+	if key.Matches(msg, m.additionalKeyMap.confirm) {
+		m.logger.Info("[UI] Exit %s mode. Confirm action. Exit the application.", previousMode)
+		return tea.Quit
+	}
+
+	// If user doesn't confirm the operation, we go back to normal mode, this exact key event won't be handled.
+	m.logger.Debug("[UI] Exit %s mode. Cancel action.", previousMode)
 	return nil
 }
 

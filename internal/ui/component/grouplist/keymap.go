@@ -6,6 +6,7 @@ type keyMap struct {
 	selectGroup   key.Binding
 	deselectGroup key.Binding
 	quitApp       key.Binding
+	confirm       key.Binding
 }
 
 func newKeyMap() *keyMap {
@@ -21,6 +22,10 @@ func newKeyMap() *keyMap {
 		quitApp: key.NewBinding(
 			key.WithKeys("q"),
 			key.WithHelp("q", "quit"),
+		),
+		confirm: key.NewBinding(
+			key.WithKeys("y", "Y"),
+			key.WithHelp("y", "confirm"),
 		),
 	}
 }
