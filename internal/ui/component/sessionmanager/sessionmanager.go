@@ -20,6 +20,12 @@ type iLogger interface {
 	Info(format string, args ...any)
 }
 
+// Keys which switch the selected session. The selection wraps around at both ends.
+const (
+	nextSessionKey     = "ctrl+pgdown"
+	previousSessionKey = "ctrl+pgup"
+)
+
 // titleEllipsis marks a title which was shortened.
 const titleEllipsis = "…"
 
@@ -56,31 +62,65 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case termview.ClosedMsg:
 		return m, m.handleSessionClosed(msg)
 	case tea.MouseMsg:
-		selected := m.Selected()
-		if selected == nil {
-			return m, nil
-		}
-
-		topRowHeight := m.topRowHeight()
-		if msg.Mouse().Y < topRowHeight {
-			// Do not send clicks on the top row to the remote machine.
-			return m, nil
-		}
-
-		// The session does not know about the top row, so its Y coordinate starts below it.
-		_, cmd := selected.Update(shiftMouseY(msg, -topRowHeight))
-		return m, cmd
+		return m, m.handleMouseMsg(msg)
 	case tea.KeyMsg:
-		selected := m.Selected()
-		if selected == nil {
-			return m, nil
-		}
-
-		_, cmd := selected.Update(msg)
-		return m, cmd
+		return m, m.handleKeyboardEvent(msg)
 	default:
 		return m, m.updateSessions(msg)
 	}
+}
+
+// handleMouseMsg forwards mouse events below the top row to the selected session. The top row is not sent to it.
+func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
+	selected := m.Selected()
+	if selected == nil {
+		return nil
+	}
+
+	topRowHeight := m.topRowHeight()
+	if msg.Mouse().Y < topRowHeight {
+		// Do not send clicks on the top row to the remote machine.
+		return nil
+	}
+
+	// The session does not know about the top row, so its Y coordinate starts below it.
+	_, cmd := selected.Update(shiftMouseY(msg, -topRowHeight))
+
+	return cmd
+}
+
+// handleKeyboardEvent handles the switch keys in the manager and forwards all other keys to the selected session.
+func (m *Model) handleKeyboardEvent(msg tea.KeyMsg) tea.Cmd {
+	selected := m.Selected()
+	if selected == nil {
+		return nil
+	}
+
+	// The switch keys belong to the manager. Never write them to the remote terminal.
+	if keyPress, isPress := msg.(tea.KeyPressMsg); isPress {
+		switch keyPress.Keystroke() {
+		case nextSessionKey:
+			// Move forward by one. After the last session, focus the first one.
+			nextIndex := m.selected + 1
+			if nextIndex == len(m.sessions) {
+				nextIndex = 0
+			}
+			m.selectSession(nextIndex)
+			return nil
+		case previousSessionKey:
+			// Move back by one. Before the first session, focus the last one.
+			previousIndex := m.selected - 1
+			if previousIndex < 0 {
+				previousIndex = len(m.sessions) - 1
+			}
+			m.selectSession(previousIndex)
+			return nil
+		}
+	}
+
+	_, cmd := selected.Update(msg)
+
+	return cmd
 }
 
 // shiftMouseY returns the mouse message of the same type, with the Y coordinate moved by dy.
@@ -208,6 +248,13 @@ func (m *Model) AddSession(width, height int, title, status string, commandAndAr
 	m.logger.Info("[EXEC] Open the embedded SSH session.")
 
 	return newSession.Init()
+}
+
+// selectSession selects the session by its index and focuses it. All other sessions are blurred.
+func (m *Model) selectSession(index int) {
+	m.Blur()
+	m.selected = index
+	m.Focus()
 }
 
 // handleSessionClosed removes the session which has ended and returns the message with the outcome.

@@ -635,3 +635,129 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "BBB", selected.Text)
 }
+
+var (
+	ctrlPgDown = tea.KeyPressMsg{Code: tea.KeyPgDown, Mod: tea.ModCtrl}
+	ctrlPgUp   = tea.KeyPressMsg{Code: tea.KeyPgUp, Mod: tea.ModCtrl}
+)
+
+// In this test we check that ctrl+pgdown and ctrl+pgup select the next and the previous session, with wrap-around.
+// User steps: 1) the user opens three sessions, the third one is selected; 2) presses ctrl+pgdown;
+// 3) presses ctrl+pgdown again; 4) presses ctrl+pgup; 5) presses ctrl+pgup twice.
+// Expected: 2) the first session (wrap-around); 3) the second; 4) the first; 5) the last one (wrap-around), then the second.
+func TestModel_Update_SwitchSessionWithKeys(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	second := addSession(t, manager, "second", "status")
+	third := addSession(t, manager, "third", "status")
+	require.Same(t, third, manager.Selected())
+
+	manager.Update(ctrlPgDown)
+	require.Same(t, first, manager.Selected())
+
+	manager.Update(ctrlPgDown)
+	require.Same(t, second, manager.Selected())
+
+	manager.Update(ctrlPgUp)
+	require.Same(t, first, manager.Selected())
+
+	manager.Update(ctrlPgUp)
+	require.Same(t, third, manager.Selected())
+
+	manager.Update(ctrlPgUp)
+	require.Same(t, second, manager.Selected())
+}
+
+// In this test we check that the tab bar highlight follows the selection.
+// User steps: 1) the user opens two sessions, the second one is selected; 2) presses ctrl+pgdown.
+// Expected: 1) the second title is highlighted; 2) the first title is highlighted, the second is not.
+func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "status")
+	addSession(t, manager, "beta", "status")
+	topRow := strings.Split(manager.View().Content, "\n")[0]
+	require.Contains(t, topRow, manager.styles.selectedTitle.Render("beta"))
+
+	manager.Update(ctrlPgDown)
+
+	topRow = strings.Split(manager.View().Content, "\n")[0]
+	require.Contains(t, topRow, manager.styles.selectedTitle.Render("alpha"))
+	require.Contains(t, topRow, manager.styles.title.Render("beta"))
+}
+
+// In this test we check that each session keeps its content when the user switches away and back.
+// User steps: 1) the user opens a session which prints AAA and another one which prints BBB;
+// 2) presses ctrl+pgup; 3) presses ctrl+pgdown.
+// Expected: 1) BBB is shown; 2) AAA is shown, BBB is not; 3) BBB is shown again, AAA is not.
+func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	firstCmd := manager.AddSession(80, 24, "first", "status-first", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	waitForText(t, manager.Selected(), firstCmd, "AAA")
+	secondCmd := manager.AddSession(80, 24, "second", "status-second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	waitForText(t, manager.Selected(), secondCmd, "BBB")
+	require.Contains(t, manager.View().Content, "BBB")
+
+	manager.Update(ctrlPgUp)
+
+	require.Contains(t, manager.View().Content, "AAA")
+	require.Contains(t, manager.View().Content, "status-first")
+	require.NotContains(t, manager.View().Content, "BBB")
+
+	manager.Update(ctrlPgDown)
+
+	require.Contains(t, manager.View().Content, "BBB")
+	require.Contains(t, manager.View().Content, "status-second")
+	require.NotContains(t, manager.View().Content, "AAA")
+}
+
+// In this test we check that the switch keys are not written to the process and that the newly selected session
+// receives the input. The sessions run "cat", so everything written to them is echoed.
+// User steps: 1) the user opens two sessions; 2) presses ctrl+pgup to select the first one; 3) types "x".
+// Expected: the first session shows "x" and no escape sequence of the switch key, the second one shows nothing.
+func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	firstCmd := manager.AddSession(80, 24, "first", "status", "cat")
+	first := manager.Selected()
+	manager.AddSession(80, 24, "second", "status", "cat")
+	second := manager.Selected()
+
+	manager.Update(ctrlPgUp)
+	manager.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
+
+	waitForText(t, first, firstCmd, "x")
+	require.NotContains(t, first.View().Content, "[6;5~")
+	require.NotContains(t, first.View().Content, "[5;5~")
+	require.NotContains(t, second.View().Content, "x")
+}
+
+// In this test we check that the switch keys change nothing when there is one session.
+// User steps: 1) the user opens one session; 2) presses ctrl+pgdown and ctrl+pgup.
+// Expected: the session stays selected and the view does not change.
+func TestModel_Update_SwitchSessionWithKeys_OneSession(t *testing.T) {
+	manager := newManagerWithSession(t)
+	selected := manager.Selected()
+	before := manager.View().Content
+
+	manager.Update(ctrlPgDown)
+	manager.Update(ctrlPgUp)
+
+	require.Same(t, selected, manager.Selected())
+	require.Equal(t, before, manager.View().Content)
+}
+
+// In this test we check that the switch keys are harmless when there are no sessions.
+// Scenario: send ctrl+pgdown and ctrl+pgup to an empty manager.
+// Expected: nothing panics, the manager stays empty.
+func TestModel_Update_SwitchSessionWithKeys_NoSessions(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+
+	require.NotPanics(t, func() {
+		manager.Update(ctrlPgDown)
+		manager.Update(ctrlPgUp)
+	})
+	require.False(t, manager.HasSessions())
+}

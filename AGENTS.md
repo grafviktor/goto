@@ -29,6 +29,19 @@
   viewportHeight := height - lipgloss.Height(m.headerView()) - lipgloss.Height(m.helpView())
   ```
 
+* **Prefer explicit conditions over clever arithmetic.** Use an `if` to handle a special case, such as wrap-around, instead of a modulo expression that hides the same logic.
+
+  ```go
+  // Good
+  nextIndex := m.selected + 1
+  if nextIndex == len(m.sessions) {
+      nextIndex = 0
+  }
+
+  // Bad
+  nextIndex := (m.selected + 1) % len(m.sessions)
+  ```
+
 ## Testing ##
 
 * Each test must include comments explaining its purpose, the scenario being tested, and the expected behaviour. The comments must be concise and clear.

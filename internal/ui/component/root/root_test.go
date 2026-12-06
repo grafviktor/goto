@@ -684,6 +684,68 @@ func TestModel_Update_SessionEnd_SeveralSessions(t *testing.T) {
 
 var ctrlB = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'b'}
 
+var (
+	ctrlPgDown = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: tea.KeyPgDown}
+	ctrlPgUp   = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: tea.KeyPgUp}
+)
+
+// In this test we check that the switch keys select another session when the session layout is shown.
+// User steps: 1) the user opens two sessions, the second one is selected; 2) presses ctrl+pgup;
+// 3) presses ctrl+pgdown.
+// Expected: 2) the first session is selected; 3) the second session is selected; the layout does not change.
+func TestModel_Update_SwitchSession(t *testing.T) {
+	model := newMockModelWithSession(t)
+	first := model.sessions.Selected()
+	model.Update(newMockSSHConnectMsg())
+	second := model.sessions.Selected()
+	require.NotSame(t, first, second)
+
+	model.Update(ctrlPgUp)
+
+	require.Same(t, first, model.sessions.Selected())
+	require.Equal(t, layoutSession, model.layout)
+
+	model.Update(ctrlPgDown)
+
+	require.Same(t, second, model.sessions.Selected())
+	require.Equal(t, layoutSession, model.layout)
+}
+
+// In this test we check that the switch keys do nothing in the split layout, where the host list has the keyboard.
+// User steps: 1) the user opens two sessions; 2) presses ctrl+b to show the host list; 3) presses ctrl+pgup
+// and ctrl+pgdown.
+// Expected: the selected session and the layout do not change.
+func TestModel_Update_SwitchSession_IgnoredInSplit(t *testing.T) {
+	model := newMockModelWithSession(t)
+	model.Update(newMockSSHConnectMsg())
+	selected := model.sessions.Selected()
+	model.Update(ctrlB)
+	require.Equal(t, layoutSplit, model.layout)
+
+	model.Update(ctrlPgUp)
+	model.Update(ctrlPgDown)
+
+	require.Same(t, selected, model.sessions.Selected())
+	require.Equal(t, layoutSplit, model.layout)
+}
+
+// In this test we check that the switch keys do nothing when the embedded terminal is disabled.
+// User steps: 1) the user starts the application with the embedded terminal disabled; 2) presses ctrl+pgup
+// and ctrl+pgdown on the host list.
+// Expected: there are no sessions and the host list stays on the screen.
+func TestModel_Update_SwitchSession_EmbeddedTerminalDisabled(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+	loadSidebar(&model)
+
+	require.NotPanics(t, func() {
+		model.Update(ctrlPgUp)
+		model.Update(ctrlPgDown)
+	})
+
+	require.False(t, model.sessions.HasSessions())
+	require.Equal(t, layoutSidebar, model.layout)
+}
+
 // In this test we check that ctrl+b shows the sidebar beside the session, and that
 // ctrl+b again returns to the full screen session.
 func TestModel_Update_ToggleSplit(t *testing.T) {
