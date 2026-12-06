@@ -44,7 +44,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		msg.Height -= m.topRowHeight()
 
 		return m, m.updateSessions(msg)
-	case tea.KeyMsg, tea.MouseMsg:
+	case tea.MouseMsg:
+		selected := m.Selected()
+		if selected == nil {
+			return m, nil
+		}
+
+		topRowHeight := m.topRowHeight()
+		if msg.Mouse().Y < topRowHeight {
+			// Do not send clicks on the top row to the remote machine.
+			return m, nil
+		}
+
+		// The session does not know about the top row, so its Y coordinate starts below it.
+		_, cmd := selected.Update(shiftMouseY(msg, -topRowHeight))
+		return m, cmd
+	case tea.KeyMsg:
 		selected := m.Selected()
 		if selected == nil {
 			return m, nil
@@ -55,6 +70,26 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	default:
 		return m, m.updateSessions(msg)
 	}
+}
+
+// shiftMouseY returns the mouse message of the same type, with the Y coordinate moved by dy.
+func shiftMouseY(msg tea.MouseMsg, dy int) tea.MouseMsg {
+	switch msg := msg.(type) {
+	case tea.MouseClickMsg:
+		msg.Y += dy
+		return msg
+	case tea.MouseReleaseMsg:
+		msg.Y += dy
+		return msg
+	case tea.MouseWheelMsg:
+		msg.Y += dy
+		return msg
+	case tea.MouseMotionMsg:
+		msg.Y += dy
+		return msg
+	}
+
+	return msg
 }
 
 // updateSessions sends a message to all sessions. Sessions receive non-input messages in the background

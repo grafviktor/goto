@@ -4,9 +4,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/grafviktor/termview"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafviktor/goto/internal/constant"
@@ -193,4 +195,78 @@ func TestModel_View_CursorShift(t *testing.T) {
 	require.NotNil(t, cursor)
 	require.Equal(t, sessionCursor.X, cursor.X)
 	require.Equal(t, sessionCursor.Y+manager.topRowHeight(), cursor.Y)
+}
+
+// newManagerWithOutput creates a manager with a session which prints three lines (AAA, BBB, CCC) and waits.
+// It returns when the lines are rendered. The session is closed when the test ends.
+// The window is 80x24, so the top row is on the screen line 0, "AAA" on the line 1, "BBB" on the line 2.
+func newManagerWithOutput(t *testing.T) *Model {
+	t.Helper()
+
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	cmd := manager.AddSession(80, 24, "title", "status", "sh", "-c", "printf 'AAA\\nBBB\\nCCC\\n'; sleep 30")
+
+	// Each command waits for the next chunk of the process output.
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for cmd != nil && !strings.Contains(manager.View().Content, "CCC") {
+			_, cmd = manager.Update(cmd())
+		}
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the session output was not rendered")
+	}
+
+	return manager
+}
+
+// dragMouse selects text with the left button, from (x1, y) to (x2, y) in the screen coordinates.
+// It returns the command produced by releasing the button.
+func dragMouse(manager *Model, x1, x2, y int) tea.Cmd {
+	manager.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: x1, Y: y})
+	manager.Update(tea.MouseMotionMsg{Button: tea.MouseLeft, X: x2, Y: y})
+	_, cmd := manager.Update(tea.MouseReleaseMsg{Button: tea.MouseLeft, X: x2, Y: y})
+
+	return cmd
+}
+
+// In this test we check that the mouse selection hits the line under the pointer, as the top row shifts the terminal.
+// User steps: 1) the terminal shows AAA, BBB, CCC below the top row; 2) the user drags the pointer over BBB.
+// Expected: the selected text is BBB only, not the line above or below it.
+func TestModel_Update_MouseBelowTopRow(t *testing.T) {
+	manager := newManagerWithOutput(t)
+
+	cmd := dragMouse(manager, 0, 2, 2)
+
+	require.NotNil(t, cmd)
+	selected, ok := cmd().(termview.TextSelectedMsg)
+	require.True(t, ok)
+	require.Equal(t, "BBB", selected.Text)
+}
+
+// In this test we check that clicks on the top row do not reach the session.
+// User steps: the user presses the left button on the top row, drags the pointer and releases it.
+// Expected: the session gets no mouse events, so no text is selected and no command is returned.
+func TestModel_Update_MouseOnTopRow(t *testing.T) {
+	manager := newManagerWithOutput(t)
+
+	cmd := dragMouse(manager, 0, 5, 0)
+
+	require.Nil(t, cmd)
+}
+
+// In this test we check that mouse events on the status line are still ignored by the session.
+// User steps: the user presses the left button on the last line of the window, drags the pointer and releases it.
+// Expected: the session gets no selection and no command is returned.
+func TestModel_Update_MouseInStatusArea(t *testing.T) {
+	manager := newManagerWithOutput(t)
+
+	cmd := dragMouse(manager, 0, 5, 23)
+
+	require.Nil(t, cmd)
 }
