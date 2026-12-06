@@ -25,6 +25,9 @@ func Start(ctx context.Context, storage storage.HostStorage, appState *state.Sta
 
 	uiComponent := root.New(ctx, storage, appState, appState.Logger)
 	p := tea.NewProgram(&uiComponent)
+	// The program loop can end in many ways (Ctrl+C, 'q' in a list, an error),
+	// but running embedded SSH sessions must be stopped in all of them.
+	defer uiComponent.Close()
 
 	appState.Logger.Debug("[UI] Start user interface")
 	if _, err := p.Run(); err != nil {

@@ -452,6 +452,13 @@ func (m *Model) closeSession() {
 	m.layout = layoutSidebar
 }
 
+// Close stops all embedded SSH sessions. Call it when the program loop ends, so no process stays in the
+// background however the user quit. It is safe to call it several times and when there are no sessions.
+func (m *Model) Close() {
+	m.logger.Debug("[UI] Close all embedded SSH sessions")
+	m.sessions.CloseAll()
+}
+
 // ExitError returns an error which closed the application, if any.
 func (m *Model) ExitError() error {
 	return m.exitErr

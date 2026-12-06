@@ -288,8 +288,7 @@ type SessionManagerStyles struct {
 	TopRow lipgloss.Style
 }
 
-// sessionManagerStyles uses the colour of the selected host title in the host list. The left padding
-// takes the place of the selected title border and the padding, so the text lines up with the list items.
+// sessionManagerStyles draws the top row in the same way as the host list title.
 func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 	return SessionManagerStyles{
 		TopRow: lipgloss.NewStyle().

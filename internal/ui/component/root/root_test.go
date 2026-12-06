@@ -796,6 +796,52 @@ func TestModel_View_SplitTopRow(t *testing.T) {
 	assertSplit(30)
 }
 
+// In this test we check that closing the root model after the user quits stops the running session.
+// User steps: 1) the user is connected to a host and opens the sidebar beside the session with ctrl+b;
+// 2) the user quits the application, either with Ctrl+C or with an error; 3) the program loop ends
+// and the UI start path closes the root model.
+// Expected: the quit command is returned, the session is still running until the root model is closed,
+// then the session is closed. Closing the root model again does not fail.
+func TestModel_Close_AfterQuit(t *testing.T) {
+	quits := []struct {
+		name string
+		msg  tea.Msg
+	}{
+		{name: "Ctrl+C", msg: tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'c'}},
+		{name: "Quit with error", msg: message.ExitWithError{Err: errors.New("mock error")}},
+	}
+
+	for _, tt := range quits {
+		t.Run(tt.name, func(t *testing.T) {
+			model := newMockModelWithSession(t)
+			model.Update(ctrlB)
+			session := model.sessions.Selected()
+
+			_, cmd := model.Update(tt.msg)
+
+			require.Equal(t, tea.Quit(), cmd())
+			require.False(t, session.Closed())
+
+			model.Close()
+
+			require.True(t, session.Closed())
+			require.False(t, model.sessions.HasSessions())
+			require.NotPanics(t, model.Close)
+		})
+	}
+}
+
+// In this test we check that closing the root model is safe when there is no session,
+// for instance, when the embedded terminal is disabled.
+// Scenario: create the root model without a session and close it twice.
+// Expected: nothing panics.
+func TestModel_Close_NoSessions(t *testing.T) {
+	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
+
+	require.NotPanics(t, model.Close)
+	require.NotPanics(t, model.Close)
+}
+
 // In this test we check that in the split layout the user can open the group list with "z",
 // select a group with Enter and return to the host list, while the session stays open.
 func TestModel_Update_Split_SelectGroup(t *testing.T) {
