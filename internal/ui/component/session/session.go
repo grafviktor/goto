@@ -183,6 +183,11 @@ func (m *Model) SetTitle(title string) {
 	m.title = title
 }
 
+// ID returns the identity of the embedded terminal. The terminal-closed message carries the same identity.
+func (m *Model) ID() int {
+	return m.term.ID()
+}
+
 // Title returns the title of the remote machine.
 func (m *Model) Title() string {
 	return m.title

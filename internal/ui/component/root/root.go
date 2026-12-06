@@ -93,7 +93,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			msg.Host.Address, msg.Host.Title)
 		if m.appState.EmbeddedTerminalEnabled {
 			m.logger.Debug("[EXEC] Use embedded terminal for SSH connection")
-			m.closeSession()
 			return m, m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
 		}
 
@@ -176,10 +175,11 @@ func (m *Model) handleNonInputEvent(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// handleSessionEnd closes the finished embedded session, if there is one, and
-// resizes the sidebar to the full screen, so it can show the result.
+// handleSessionEnd returns to the sidebar layout if there are no sessions left and
+// resizes the sidebar to the full screen, so it can show the result. The session manager has already
+// removed the finished session. If other sessions are running, or a new session failed to start, the layout stays.
 func (m *Model) handleSessionEnd() tea.Cmd {
-	if !m.sessions.HasSessions() {
+	if m.sessions.HasSessions() || m.layout == layoutSidebar {
 		return nil
 	}
 
@@ -421,10 +421,19 @@ func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunPro
 
 	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
 	title := msg.Host.Title
+	previousSelected := m.sessions.Selected()
 	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, title, statusText, commandAndArgs...)
-	if m.sessions.HasSessions() {
-		m.layout = layoutSession
+	if m.sessions.Selected() == previousSelected {
+		// The session was not started. Leave the running sessions and the layout as they are.
+		return cmd
 	}
+
+	if m.layout == layoutSplit {
+		// Hide the sidebar and resize all sessions to the full screen.
+		return tea.Batch(cmd, m.closeSplit())
+	}
+
+	m.layout = layoutSession
 
 	return cmd
 }
@@ -440,13 +449,9 @@ func (m *Model) formatSessionStatus(group, host, alias string) string {
 	return sb.String()
 }
 
-// closeSession stops the embedded SSH session, if there is one, and returns to the sidebar layout.
+// closeSession stops all embedded SSH sessions and returns to the sidebar layout.
 func (m *Model) closeSession() {
-	if !m.sessions.HasSessions() {
-		return
-	}
-
-	m.logger.Debug("[UI] Close the embedded SSH session")
+	m.logger.Debug("[UI] Close the embedded SSH sessions")
 	m.sessions.CloseAll()
 	m.splitView = nil
 	m.layout = layoutSidebar

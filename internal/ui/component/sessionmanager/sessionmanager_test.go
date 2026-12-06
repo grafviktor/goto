@@ -8,11 +8,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/grafviktor/termview"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
+	"github.com/grafviktor/goto/internal/ui/component/session"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -56,19 +58,46 @@ func TestModel_AddSession(t *testing.T) {
 	require.Contains(t, manager.View().Content, "mock status")
 }
 
-// In this test we check that adding a session replaces the existing one, as only one session is supported.
+// addSession adds a session which runs until the test ends and returns it.
+func addSession(t *testing.T, manager *Model, title, status string) *session.Model {
+	t.Helper()
+
+	manager.AddSession(80, 24, title, status, "sleep", "30")
+
+	return manager.Selected()
+}
+
+// In this test we check that adding a session keeps the existing sessions running in the background.
 // Scenario: add a session, then add another one.
-// Expected: the first session is closed, the second one is selected and is the only one in the list.
-func TestModel_AddSession_ReplacesExistingSession(t *testing.T) {
+// Expected: the first session is still running, the second one is selected and shown, the list has both.
+func TestModel_AddSession_KeepsExistingSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 	previous := manager.Selected()
 
 	manager.AddSession(80, 24, "title", "second status", "sleep", "30")
 
-	require.True(t, previous.Closed())
+	require.False(t, previous.Closed())
 	require.NotSame(t, previous, manager.Selected())
 	require.False(t, manager.Selected().Closed())
-	require.Len(t, manager.sessions, 1)
+	require.Len(t, manager.sessions, 2)
+	require.Same(t, previous, manager.sessions[0])
+	require.Same(t, manager.Selected(), manager.sessions[1])
+	require.Contains(t, manager.View().Content, "second status")
+	require.NotContains(t, manager.View().Content, "mock status")
+}
+
+// In this test we check that the same host can be opened twice, and that the sessions are independent.
+// Scenario: add two sessions with the same title and command.
+// Expected: the sessions are different, each keeps its own status line.
+func TestModel_AddSession_SameHostTwice(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+
+	first := addSession(t, manager, "host", "first status")
+	second := addSession(t, manager, "host", "second status")
+
+	require.NotSame(t, first, second)
+	require.NotEqual(t, first.ID(), second.ID())
 	require.Contains(t, manager.View().Content, "second status")
 }
 
@@ -269,4 +298,219 @@ func TestModel_Update_MouseInStatusArea(t *testing.T) {
 	cmd := dragMouse(manager, 0, 5, 23)
 
 	require.Nil(t, cmd)
+}
+
+// In this test we check that a session which cannot be started leaves the running sessions untouched.
+// Scenario: add a session, then try to add a session with an executable which does not exist.
+// Expected: the process error is returned, the first session is running, selected and focused, the list is not changed.
+func TestModel_AddSession_ErrorKeepsExistingSessions(t *testing.T) {
+	manager := newManagerWithSession(t)
+	existing := manager.Selected()
+
+	cmd := manager.AddSession(80, 24, "title", "status", "no_such_binary", "test")
+
+	require.NotNil(t, cmd)
+	_, isError := cmd().(message.RunProcessErrorOccurred)
+	require.True(t, isError)
+	require.Len(t, manager.sessions, 1)
+	require.Same(t, existing, manager.Selected())
+	require.False(t, existing.Closed())
+	require.Contains(t, manager.View().Content, "mock status")
+}
+
+// stripANSI returns the text without the escape sequences, so the tests compare the text only.
+func stripANSI(text string) string {
+	return ansi.Strip(text)
+}
+
+// In this test we check that the top row shows all titles in the order in which sessions were started.
+// Scenario: add three sessions with different titles.
+// Expected: the first line contains all titles in the start order, the view height is not changed.
+func TestModel_View_TopRow_AllTitles(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "status")
+	addSession(t, manager, "beta", "status")
+	addSession(t, manager, "gamma", "status")
+
+	content := manager.View().Content
+	topRow := stripANSI(strings.Split(content, "\n")[0])
+
+	require.Contains(t, topRow, "alpha")
+	require.Less(t, strings.Index(topRow, "alpha"), strings.Index(topRow, "beta"))
+	require.Less(t, strings.Index(topRow, "beta"), strings.Index(topRow, "gamma"))
+	require.Equal(t, 80, lipgloss.Width(topRow))
+	require.Equal(t, 24, lipgloss.Height(content))
+}
+
+// In this test we check that the selected title looks different from the others.
+// Scenario: add two sessions, so the second one is selected.
+// Expected: the rendered titles differ in style, the same text rendered without a selection is plain.
+func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "status")
+	addSession(t, manager, "beta", "status")
+
+	topRow := strings.Split(manager.View().Content, "\n")[0]
+
+	require.Contains(t, topRow, manager.styles.title.Render("alpha"))
+	require.Contains(t, topRow, manager.styles.selectedTitle.Render("beta"))
+	require.NotEqual(t, manager.styles.title.Render("beta"), manager.styles.selectedTitle.Render("beta"))
+}
+
+// In this test we check that only the selected session receives the keyboard input.
+// Scenario: add two sessions which echo the input, type "x" and look at the sessions.
+// Expected: the character is shown by the second (selected) session only.
+func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	manager.AddSession(80, 24, "first", "status", "cat")
+	first := manager.Selected()
+	secondCmd := manager.AddSession(80, 24, "second", "status", "cat")
+	second := manager.Selected()
+
+	manager.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
+
+	waitForText(t, second, secondCmd, "x")
+	// The first session is blurred, so it has no echo of the input.
+	require.NotContains(t, first.View().Content, "x")
+}
+
+// waitForText runs the session commands until the session shows the text.
+func waitForText(t *testing.T, s *session.Model, cmd tea.Cmd, text string) {
+	t.Helper()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for cmd != nil && !strings.Contains(stripANSI(s.View().Content), text) {
+			_, cmd = s.Update(cmd())
+		}
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the session did not show %q", text)
+	}
+}
+
+// In this test we check that the mouse events go to the selected session only.
+// Scenario: add two sessions, the second one is selected, drag the pointer over the first line of the terminal.
+// Expected: the Y coordinate is shifted by the top row, the selected session reports the selection.
+func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	// The first session prints nothing, so a selection routed to it would be empty.
+	manager.AddSession(80, 24, "first", "status", "sleep", "30")
+	secondCmd := manager.AddSession(80, 24, "second", "status", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	waitForText(t, manager.Selected(), secondCmd, "BBB")
+
+	cmd := dragMouse(manager, 0, 2, 1)
+
+	require.NotNil(t, cmd)
+	selected, ok := cmd().(termview.TextSelectedMsg)
+	require.True(t, ok)
+	require.Equal(t, "BBB", selected.Text)
+}
+
+// In this test we check that a window size message reaches all sessions, including the background ones.
+// Scenario: add two sessions and send a smaller window size.
+// Expected: the background session is resized as well, taking the top row and the status line into account.
+func TestModel_Update_WindowSizeReachesAllSessions(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	addSession(t, manager, "second", "status")
+
+	manager.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+
+	require.Equal(t, 19, lipgloss.Height(first.View().Content))
+	require.Equal(t, 20, lipgloss.Height(manager.View().Content))
+}
+
+// In this test we check that the cursor of the selected session is shifted by the top row when there are several sessions.
+// Scenario: add two sessions and compare the manager cursor with the cursor of the selected session.
+// Expected: the Y position is greater by the top row height, X is the same.
+func TestModel_View_CursorShift_SeveralSessions(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "first", "status")
+	addSession(t, manager, "second", "status")
+	sessionCursor := manager.Selected().View().Cursor
+	require.NotNil(t, sessionCursor)
+
+	cursor := manager.View().Cursor
+
+	require.NotNil(t, cursor)
+	require.Equal(t, sessionCursor.X, cursor.X)
+	require.Equal(t, sessionCursor.Y+manager.topRowHeight(), cursor.Y)
+}
+
+// closeSession simulates the end of the session by the terminal-closed message.
+// It returns the command which reports the outcome.
+func closeSession(manager *Model, s *session.Model) tea.Cmd {
+	_, cmd := manager.Update(termview.ClosedMsg{ID: s.ID()})
+
+	return cmd
+}
+
+// In this test we check which session is selected after the selected session ends.
+// Scenario: add three sessions, then end the selected (last) session, the first one and the remaining first one.
+// Expected: the previous session is selected after the last one ends, the new first one is selected after
+// the first one ends, the outcome message is returned each time, the list is empty after the last one ends.
+func TestModel_Update_SessionClosed_SelectedSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	second := addSession(t, manager, "second", "status")
+	third := addSession(t, manager, "third", "status")
+
+	cmd := closeSession(manager, third)
+	require.NotNil(t, cmd)
+	require.Equal(t, message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect}, cmd())
+	require.Same(t, second, manager.Selected())
+
+	closeSession(manager, first)
+	require.Len(t, manager.sessions, 1)
+	require.Same(t, second, manager.Selected())
+
+	closeSession(manager, second)
+	require.False(t, manager.HasSessions())
+	require.Nil(t, manager.Selected())
+}
+
+// In this test we check that ending a background session does not change the selected one.
+// Scenario: add two sessions, then end the first (background) session.
+// Expected: the selected session does not change, its title stays in the top row, the closed title is removed.
+func TestModel_Update_SessionClosed_BackgroundSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "alpha", "status")
+	addSession(t, manager, "beta", "status")
+	selected := manager.Selected()
+
+	closeSession(manager, first)
+
+	require.Same(t, selected, manager.Selected())
+	topRow := stripANSI(strings.Split(manager.View().Content, "\n")[0])
+	require.Contains(t, topRow, "beta")
+	require.NotContains(t, topRow, "alpha")
+}
+
+// In this test we check that a message for a session which is not in the list is ignored.
+// Scenario: end a session, then deliver the closed message for the same session again.
+// Expected: the second message produces no command and does not change the list.
+func TestModel_Update_SessionClosed_UnknownSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	addSession(t, manager, "second", "status")
+	closeSession(manager, first)
+
+	cmd := closeSession(manager, first)
+
+	require.Nil(t, cmd)
+	require.Len(t, manager.sessions, 1)
 }

@@ -12,6 +12,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/grafviktor/termview"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/grafviktor/goto/internal/state"
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
+	"github.com/grafviktor/goto/internal/ui/component/session"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -178,9 +181,9 @@ func TestModel_Update_RunProcessSSHConnect(t *testing.T) {
 	}
 }
 
-// In this test we check that connecting to a host while a session is open closes the old
-// session and opens a new one.
-func TestModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.T) {
+// In this test we check that connecting to a host while a session is open keeps the old
+// session running and opens a new one next to it.
+func TestModel_Update_RunProcessSSHConnect_KeepsPreviousSession(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
@@ -191,8 +194,9 @@ func TestModel_Update_RunProcessSSHConnect_ClosesPreviousSession(t *testing.T) {
 
 	model.Update(newMockSSHConnectMsg())
 
-	require.True(t, previous.Closed())
+	require.False(t, previous.Closed())
 	require.NotSame(t, previous, model.sessions.Selected())
+	require.False(t, model.sessions.Selected().Closed())
 	require.Equal(t, layoutSession, model.layout)
 }
 
@@ -229,10 +233,10 @@ func TestModel_View_SessionTopRow(t *testing.T) {
 	require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
 }
 
-// In this test we check that connecting to another host replaces the title in the top row.
+// In this test we check that connecting to another host adds its title to the top row.
 // User steps: 1) the user connects to the first host; 2) the user connects to the second host.
-// Expected: the top row shows the title of the second host only.
-func TestModel_View_SessionTopRow_ReplacedSession(t *testing.T) {
+// Expected: the top row shows both titles in the start order.
+func TestModel_View_SessionTopRow_TwoSessions(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
 	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
@@ -242,9 +246,10 @@ func TestModel_View_SessionTopRow_ReplacedSession(t *testing.T) {
 
 	model.Update(newMockSSHConnectMsgWithTitle("Second Host"))
 
-	topRow := strings.Split(model.View().Content, "\n")[0]
+	topRow := ansi.Strip(strings.Split(model.View().Content, "\n")[0])
+	require.Contains(t, topRow, "First Host")
 	require.Contains(t, topRow, "Second Host")
-	require.NotContains(t, topRow, "First Host")
+	require.Less(t, strings.Index(topRow, "First Host"), strings.Index(topRow, "Second Host"))
 }
 
 // In this test we check that the terminal height accounts for the top row, initially and after a resize.
@@ -569,30 +574,43 @@ func TestModel_Update_NonInputEvent(t *testing.T) {
 	require.Equal(t, layoutSession, model.layout)
 }
 
-// In this test we check that when the session ends, with success or with an error, the root
-// model closes it, returns to the sidebar layout and the sidebar shows the result.
-// The root model does not change the view itself. It sends messages to the sidebar, so the
-// test delivers the messages returned by Update back to the root model.
+// endSession simulates the end of the session: the terminal sends the closed message, the session manager
+// removes the session and reports the outcome. The root model does not change the view itself. It sends
+// messages to the sidebar, so the helper delivers the messages returned by Update back to the root model.
+func endSession(model *Model, session *session.Model, exitCode int) {
+	_, cmd := model.Update(termview.ClosedMsg{ID: session.ID(), ProcessExitCode: exitCode})
+	// The outcome is delivered in two steps: the process message, then the message for the sidebar.
+	for range 2 {
+		var msgs []tea.Msg
+		testutils.CmdToMessage(cmd, &msgs)
+		var cmds []tea.Cmd
+		for _, msg := range msgs {
+			_, nextCmd := model.Update(msg)
+			cmds = append(cmds, nextCmd)
+		}
+		cmd = tea.Batch(cmds...)
+	}
+}
+
+// In this test we check that when the only session ends, with success or with an error, the root
+// model returns to the sidebar layout and the sidebar shows the result.
 func TestModel_Update_SessionEnd(t *testing.T) {
 	tests := []struct {
 		name         string
-		msg          tea.Msg
+		exitCode     int
 		expectedView state.View
 		expectedText string
 	}{
 		{
 			name:         "Session ends gracefully",
-			msg:          message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect},
+			exitCode:     0,
 			expectedView: state.ViewHostList,
 		},
 		{
-			name: "Session ends with an error",
-			msg: message.RunProcessErrorOccurred{
-				ProcessType: constant.ProcessTypeSSHConnect,
-				StdErr:      "mock error",
-			},
+			name:         "Session ends with an error",
+			exitCode:     1,
 			expectedView: state.ViewMessage,
-			expectedText: "mock error",
+			expectedText: "exited with code 1",
 		},
 	}
 
@@ -601,12 +619,7 @@ func TestModel_Update_SessionEnd(t *testing.T) {
 			model := newMockModelWithSession(t)
 			session := model.sessions.Selected()
 
-			_, cmd := model.Update(tt.msg)
-			var msgs []tea.Msg
-			testutils.CmdToMessage(cmd, &msgs)
-			for _, msg := range msgs {
-				model.Update(msg)
-			}
+			endSession(model, session, tt.exitCode)
 
 			require.True(t, session.Closed())
 			require.False(t, model.sessions.HasSessions())
@@ -627,6 +640,46 @@ func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 	require.True(t, model.sessions.HasSessions())
 	require.False(t, model.sessions.Selected().Closed())
 	require.Equal(t, layoutSession, model.layout)
+}
+
+// In this test we check that a failed start of a new session does not affect the running session.
+// User steps: 1) the user has a running session; 2) the user connects to a host and the new session
+// cannot be started.
+// Expected: the process error reaches the root model, the running session stays open and the layout does not change.
+func TestModel_Update_FailedStartKeepsSession(t *testing.T) {
+	model := newMockModelWithSession(t)
+	running := model.sessions.Selected()
+	failedStartCmd := model.sessions.AddSession(80, 24, "title", "status", "no_such_binary")
+	require.NotNil(t, failedStartCmd)
+
+	model.Update(failedStartCmd())
+
+	require.False(t, running.Closed())
+	require.Same(t, running, model.sessions.Selected())
+	require.Equal(t, layoutSession, model.layout)
+}
+
+// In this test we check that the end of one of several sessions keeps the session layout, and
+// that the end of the last one returns to the sidebar.
+// User steps: 1) the user opens two sessions; 2) the first session ends; 3) the second session ends.
+// Expected: after step 2 the second session is shown in full screen, after step 3 the sidebar is shown.
+func TestModel_Update_SessionEnd_SeveralSessions(t *testing.T) {
+	model := newMockModelWithSession(t)
+	first := model.sessions.Selected()
+	model.Update(newMockSSHConnectMsg())
+	second := model.sessions.Selected()
+	require.NotSame(t, first, second)
+
+	endSession(model, first, 0)
+
+	require.Equal(t, layoutSession, model.layout)
+	require.Same(t, second, model.sessions.Selected())
+	require.False(t, second.Closed())
+
+	endSession(model, second, 0)
+
+	require.False(t, model.sessions.HasSessions())
+	require.Equal(t, layoutSidebar, model.layout)
 }
 
 var ctrlB = tea.KeyPressMsg{Mod: uv.ModCtrl, Code: 'b'}
@@ -744,7 +797,7 @@ func TestModel_Update_Split(t *testing.T) {
 		model := setup(t)
 		session := model.sessions.Selected()
 
-		model.Update(message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect})
+		endSession(model, session, 0)
 
 		require.True(t, session.Closed())
 		require.False(t, model.sessions.HasSessions())
@@ -752,15 +805,15 @@ func TestModel_Update_Split(t *testing.T) {
 		require.Equal(t, layoutSidebar, model.layout)
 	})
 
-	// In this subtest we check that connecting to another host from the split sidebar closes the
-	// old session and opens the new one in full screen.
+	// In this subtest we check that connecting to another host from the split sidebar keeps the
+	// old session running and opens the new one in full screen.
 	t.Run("Connecting to another host opens the new session in full screen", func(t *testing.T) {
 		model := setup(t)
 		previous := model.sessions.Selected()
 
 		model.Update(newMockSSHConnectMsg())
 
-		require.True(t, previous.Closed())
+		require.False(t, previous.Closed())
 		require.NotSame(t, previous, model.sessions.Selected())
 		require.Nil(t, model.splitView)
 		require.Equal(t, layoutSession, model.layout)

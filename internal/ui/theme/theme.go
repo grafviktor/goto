@@ -285,13 +285,24 @@ func (t *Theme) sessionStyles() SessionStyles {
 }
 
 type SessionManagerStyles struct {
-	TopRow lipgloss.Style
+	TopRow        lipgloss.Style
+	SelectedTitle lipgloss.Style
+	Title         lipgloss.Style
 }
 
 // sessionManagerStyles draws the top row in the same way as the host list title.
 func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 	return SessionManagerStyles{
 		TopRow: lipgloss.NewStyle().
+			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Foreground(t.Colors.TextColorTitle.toLipgloss()).
+			Padding(0, 1),
+		SelectedTitle: lipgloss.NewStyle().
+			Background(t.Colors.TextColorTitle.toLipgloss()).
+			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Bold(true).
+			Padding(0, 1),
+		Title: lipgloss.NewStyle().
 			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Foreground(t.Colors.TextColorTitle.toLipgloss()).
 			Padding(0, 1),

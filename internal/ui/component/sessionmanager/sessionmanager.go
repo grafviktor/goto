@@ -2,8 +2,12 @@
 package sessionmanager
 
 import (
+	"slices"
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/grafviktor/termview"
 
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/ui/component/session"
@@ -15,7 +19,8 @@ type iLogger interface {
 	Info(format string, args ...any)
 }
 
-// Model keeps the list of embedded SSH sessions. In the first milestone, the list holds one session at most.
+// Model keeps the list of embedded SSH sessions in the order in which they were started.
+// Only the selected session is focused and receives the input.
 type Model struct {
 	sessions []*session.Model
 	selected int
@@ -44,6 +49,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		msg.Height -= m.topRowHeight()
 
 		return m, m.updateSessions(msg)
+	case termview.ClosedMsg:
+		return m, m.handleSessionClosed(msg)
 	case tea.MouseMsg:
 		selected := m.Selected()
 		if selected == nil {
@@ -110,7 +117,7 @@ func (m *Model) View() tea.View {
 		return tea.NewView("")
 	}
 
-	topRow := m.topRowView(selected.Title())
+	topRow := m.topRowView()
 	sessionView := selected.View()
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Top, topRow, sessionView.Content))
 	if sessionView.Cursor != nil {
@@ -122,8 +129,38 @@ func (m *Model) View() tea.View {
 	return v
 }
 
-// topRowView renders the row above the session. Add more items here when more sessions are supported.
-func (m *Model) topRowView(title string) string {
+// topRowView renders the row above the session. It shows the title of each session, the selected one is highlighted.
+func (m *Model) topRowView() string {
+	if len(m.sessions) <= 1 {
+		return m.singleTitleView()
+	}
+
+	var titles []string
+	for i, session := range m.sessions {
+		style := m.styles.title
+		if i == m.selected {
+			style = m.styles.selectedTitle
+		}
+		titles = append(titles, style.Render(session.Title()))
+	}
+
+	row := strings.Join(titles, "")
+	// Truncate the row, otherwise it wraps and breaks the layout.
+	row = lipgloss.NewStyle().MaxWidth(max(m.width, 0)).Render(row)
+	gapWidth := max(m.width-lipgloss.Width(row), 0)
+	gap := m.styles.topRow.UnsetPadding().Render(strings.Repeat(" ", gapWidth))
+
+	return row + gap
+}
+
+// singleTitleView renders the top row when there is one session at most.
+func (m *Model) singleTitleView() string {
+	var title string
+	selected := m.Selected()
+	if selected != nil {
+		title = selected.Title()
+	}
+
 	availableWidth := m.width - m.styles.topRow.GetHorizontalFrameSize()
 	// Truncate the title, otherwise a long title wraps and breaks the layout.
 	title = lipgloss.NewStyle().MaxWidth(max(availableWidth, 0)).Render(title)
@@ -133,14 +170,12 @@ func (m *Model) topRowView(title string) string {
 
 // topRowHeight is one text line.
 func (m *Model) topRowHeight() int {
-	return lipgloss.Height(m.topRowView(""))
+	return lipgloss.Height(m.topRowView())
 }
 
-// AddSession creates a session, adds it to the list and selects it. A session which is already
-// in the list is closed first, because only one session is supported for now.
+// AddSession creates a session, adds it to the end of the list, selects and focuses it.
+// The sessions which are already in the list keep running in the background.
 func (m *Model) AddSession(width, height int, title, status string, commandAndArgs ...string) tea.Cmd {
-	m.CloseAll()
-
 	m.width = width
 	height -= m.topRowHeight()
 	newSession, err := session.New(width, height, m.logger, commandAndArgs...)
@@ -155,11 +190,44 @@ func (m *Model) AddSession(width, height int, title, status string, commandAndAr
 
 	newSession.SetTitle(title)
 	newSession.SetStatus(status)
+	m.Blur()
 	m.sessions = append(m.sessions, &newSession)
 	m.selected = len(m.sessions) - 1
+	m.Focus()
 	m.logger.Info("[EXEC] Open the embedded SSH session.")
 
 	return newSession.Init()
+}
+
+// handleSessionClosed removes the session which has ended and returns the message with the outcome.
+// If the closed session was selected, the previous one is selected, or the first one if there is no previous.
+func (m *Model) handleSessionClosed(msg termview.ClosedMsg) tea.Cmd {
+	index := slices.IndexFunc(m.sessions, func(s *session.Model) bool {
+		return s.ID() == msg.ID
+	})
+	if index < 0 {
+		// The session has already been removed.
+		return nil
+	}
+
+	closed := m.sessions[index]
+	_, cmd := closed.Update(msg)
+	closed.Close()
+	m.sessions = slices.Delete(m.sessions, index, index+1)
+
+	switch {
+	case index == m.selected:
+		// The selected session ended. Select the previous one, or the new first one if there is no previous.
+		m.selected = max(index-1, 0)
+		m.Focus()
+	case index < m.selected:
+		// A background session before the selected one ended. The sessions after it moved one position
+		// to the left, so move the index to keep the same session selected.
+		m.selected--
+	}
+	// A background session after the selected one ended. The index of the selected session does not change.
+
+	return cmd
 }
 
 // Selected returns the selected session, or nil if there are no sessions.

@@ -7,13 +7,17 @@ import (
 )
 
 type styles struct {
-	topRow lipgloss.Style
+	topRow        lipgloss.Style
+	selectedTitle lipgloss.Style
+	title         lipgloss.Style
 }
 
 func defaultStyles() styles {
 	theme := theme.Get().Styles.SessionManager
 
 	return styles{
-		topRow: theme.TopRow,
+		topRow:        theme.TopRow,
+		selectedTitle: theme.SelectedTitle,
+		title:         theme.Title,
 	}
 }
