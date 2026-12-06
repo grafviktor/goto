@@ -767,6 +767,35 @@ func TestModel_Update_Split(t *testing.T) {
 	})
 }
 
+// In this test we check that the split layout shows the top row above the session pane and that
+// the divider spans the whole window height, also after the window is resized.
+// User steps: 1) the user is connected to a host in a 80x24 window; 2) presses ctrl+b to open the sidebar;
+// 3) resizes the window to 100x30.
+// Expected after each step: the first line has the session title, the divider is drawn on every line
+// and joins the sidebar footer border on the line above the last one, the view has the window height.
+func TestModel_View_SplitTopRow(t *testing.T) {
+	model := newMockModelWithSession(t)
+	model.Update(ctrlB)
+
+	assertSplit := func(height int) {
+		t.Helper()
+
+		lines := strings.Split(model.View().Content, "\n")
+		require.Len(t, lines, height)
+		require.Contains(t, lines[0], "mock title")
+		for i, line := range lines {
+			require.Truef(t, strings.ContainsAny(line, "│┼"), "no divider on line %d", i)
+		}
+		require.Contains(t, lines[height-2], "┼")
+	}
+
+	assertSplit(24)
+
+	model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+
+	assertSplit(30)
+}
+
 // In this test we check that in the split layout the user can open the group list with "z",
 // select a group with Enter and return to the host list, while the session stays open.
 func TestModel_Update_Split_SelectGroup(t *testing.T) {
