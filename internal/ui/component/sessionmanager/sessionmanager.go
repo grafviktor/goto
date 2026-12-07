@@ -70,7 +70,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 }
 
-// handleMouseMsg forwards mouse events below the top row to the selected session. The top row is not sent to it.
+// handleMouseMsg selects a session when a title in the top row is clicked, and forwards mouse events
+// below the top row to the selected session. The events on the top row are never sent to a session.
 func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
 	selected := m.Selected()
 	if selected == nil {
@@ -80,6 +81,11 @@ func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
 	topRowHeight := m.topRowHeight()
 	if msg.Mouse().Y < topRowHeight {
 		// Do not send clicks on the top row to the remote machine.
+		click, isClick := msg.(tea.MouseClickMsg)
+		if isClick && click.Button == tea.MouseLeft {
+			m.selectTabAt(click.X)
+		}
+
 		return nil
 	}
 
@@ -181,20 +187,7 @@ func (m *Model) topRowView() string {
 		return m.singleTitleView()
 	}
 
-	// Each tab gets an equal part of the row. Both title styles have the same horizontal padding.
-	frameSize := m.styles.title.GetHorizontalFrameSize()
-	maxTitleWidth := max(m.width/len(m.sessions)-frameSize, 0)
-
-	var titles []string
-	for i, session := range m.sessions {
-		style := m.styles.title
-		if i == m.selected {
-			style = m.styles.selectedTitle
-		}
-		title := ansi.Truncate(session.Title(), maxTitleWidth, titleEllipsis)
-		titles = append(titles, style.Render(title))
-	}
-
+	titles := m.tabViews()
 	row := strings.Join(titles, "")
 	// There is no room even for empty tabs. Cut the row, otherwise it wraps and breaks the layout.
 	row = lipgloss.NewStyle().MaxWidth(max(m.width, 0)).Render(row)
@@ -202,6 +195,44 @@ func (m *Model) topRowView() string {
 	gap := m.styles.topRow.UnsetPadding().Render(strings.Repeat(" ", gapWidth))
 
 	return row + gap
+}
+
+// tabViews renders a tab for each session. Each tab gets an equal part of the row, a longer title is shortened.
+// The top row and the hit test of a click use it, so they always have the same layout.
+func (m *Model) tabViews() []string {
+	// Both title styles have the same horizontal padding.
+	frameSize := m.styles.title.GetHorizontalFrameSize()
+	maxTitleWidth := max(m.width/len(m.sessions)-frameSize, 0)
+
+	var tabs []string
+	for i, session := range m.sessions {
+		style := m.styles.title
+		if i == m.selected {
+			style = m.styles.selectedTitle
+		}
+		title := ansi.Truncate(session.Title(), maxTitleWidth, titleEllipsis)
+		tabs = append(tabs, style.Render(title))
+	}
+
+	return tabs
+}
+
+// selectTabAt selects the session whose tab is rendered at the column x of the top row.
+// Nothing changes if there is no tab at that column, for instance in the empty area of the row.
+func (m *Model) selectTabAt(x int) {
+	if len(m.sessions) < 2 || x >= m.width {
+		return
+	}
+
+	tabStart := 0
+	for i, tab := range m.tabViews() {
+		tabEnd := tabStart + lipgloss.Width(tab)
+		if x >= tabStart && x < tabEnd {
+			m.selectSession(i)
+			return
+		}
+		tabStart = tabEnd
+	}
 }
 
 // singleTitleView renders the top row when there is one session at most.

@@ -729,6 +729,35 @@ func TestModel_Update_SwitchSession_IgnoredInSplit(t *testing.T) {
 	require.Equal(t, layoutSplit, model.layout)
 }
 
+// In this test we check that a click on a title switches the session in the session layout, and does
+// nothing in the split layout, where the host list receives the mouse events.
+// User steps: 1) the user opens two sessions, the second one is selected; 2) clicks the first title;
+// 3) presses ctrl+b to show the host list; 4) clicks the second title.
+// Expected: 2) the first session is selected; 4) the first session stays selected.
+func TestModel_Update_ClickTitle(t *testing.T) {
+	model := newMockModelWithSession(t)
+	first := model.sessions.Selected()
+	model.Update(newMockSSHConnectMsg())
+	second := model.sessions.Selected()
+	require.NotSame(t, first, second)
+	titleX := func(title string) int {
+		return strings.Index(ansi.Strip(strings.Split(model.View().Content, "\n")[0]), title)
+	}
+
+	firstTitleX := titleX("mock title")
+	secondTitleX := titleX("localhost")
+
+	model.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: firstTitleX, Y: 0})
+
+	require.Same(t, first, model.sessions.Selected())
+
+	model.Update(ctrlB)
+	model.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: secondTitleX, Y: 0})
+
+	require.Equal(t, layoutSplit, model.layout)
+	require.Same(t, first, model.sessions.Selected())
+}
+
 // In this test we check that the switch keys do nothing when the embedded terminal is disabled.
 // User steps: 1) the user starts the application with the embedded terminal disabled; 2) presses ctrl+pgup
 // and ctrl+pgdown on the host list.

@@ -761,3 +761,146 @@ func TestModel_Update_SwitchSessionWithKeys_NoSessions(t *testing.T) {
 	})
 	require.False(t, manager.HasSessions())
 }
+
+// clickTopRow sends a left click to the manager on the top row at the column x. It returns the command of the manager.
+func clickTopRow(manager *Model, x int) tea.Cmd {
+	_, cmd := manager.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: x, Y: 0})
+
+	return cmd
+}
+
+// In this test we check that a click on a title selects the session and the highlight follows.
+// User steps: 1) the user opens three sessions, the third one is selected; 2) clicks the title of the first one;
+// 3) clicks the title of the second one; 4) clicks the title of the second one again.
+// Expected: 2) the first session is selected; 3) the second one is selected; 4) the second one stays selected.
+// No click returns a command, because nothing is sent to a session.
+func TestModel_Update_ClickTitle(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "alpha", "status")
+	second := addSession(t, manager, "beta", "status")
+	third := addSession(t, manager, "gamma", "status")
+	require.Same(t, third, manager.Selected())
+	topRow := topRowOf(manager)
+
+	cmd := clickTopRow(manager, strings.Index(topRow, "alpha"))
+	require.Nil(t, cmd)
+	require.Same(t, first, manager.Selected())
+	require.Contains(t, manager.View().Content, manager.styles.selectedTitle.Render("alpha"))
+
+	cmd = clickTopRow(manager, strings.Index(topRow, "beta"))
+	require.Nil(t, cmd)
+	require.Same(t, second, manager.Selected())
+
+	cmd = clickTopRow(manager, strings.Index(topRow, "beta"))
+	require.Nil(t, cmd)
+	require.Same(t, second, manager.Selected())
+}
+
+// In this test we check that a click on the padding of a tab or on the empty area of the top row does not
+// change the selection.
+// User steps: 1) the user opens two sessions, the second one is selected; 2) clicks on the empty area right of
+// the tabs; 3) clicks on the last column of the window; 4) clicks outside of the window.
+// Expected: the second session stays selected after each click.
+func TestModel_Update_ClickTopRow_EmptyArea(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "status")
+	second := addSession(t, manager, "beta", "status")
+
+	for _, x := range []int{40, 79, 80, 200, -1} {
+		clickTopRow(manager, x)
+		require.Same(t, second, manager.Selected())
+	}
+}
+
+// In this test we check that only the left button switches sessions.
+// User steps: 1) the user opens two sessions, the second one is selected; 2) clicks the title of the first
+// one with the right button; 3) scrolls the wheel over the title of the first one.
+// Expected: the second session stays selected.
+func TestModel_Update_ClickTitle_OnlyLeftButton(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "status")
+	second := addSession(t, manager, "beta", "status")
+
+	manager.Update(tea.MouseClickMsg{Button: tea.MouseRight, X: 2, Y: 0})
+	manager.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown, X: 2, Y: 0})
+
+	require.Same(t, second, manager.Selected())
+}
+
+// In this test we check that the click on a shortened title selects the session, which means the hit test
+// uses the rendered layout.
+// User steps: 1) the user opens three sessions with long titles in a 30 columns wide window; 2) clicks on the
+// second tab; 3) clicks on the first tab; 4) clicks on the last column of the third tab.
+// Expected: 2) the second session is selected; 3) the first one; 4) the third one.
+func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	longTitle := strings.Repeat("a long title ", 5)
+	var sessions []*session.Model
+	for range 3 {
+		manager.AddSession(30, 24, longTitle, "status", "sleep", "30")
+		sessions = append(sessions, manager.Selected())
+	}
+	// Each tab takes a third of the row: 10 columns.
+	tabWidth := 10
+
+	clickTopRow(manager, tabWidth+1)
+	require.Same(t, sessions[1], manager.Selected())
+
+	clickTopRow(manager, 0)
+	require.Same(t, sessions[0], manager.Selected())
+
+	clickTopRow(manager, 3*tabWidth-1)
+	require.Same(t, sessions[2], manager.Selected())
+}
+
+// In this test we check that a click on a tab which is cut off by a narrow window does nothing.
+// User steps: 1) the user opens 12 sessions, the last one is selected; 2) makes the window 10 columns wide,
+// so only the first tab is visible; 3) clicks on the visible tab; 4) clicks outside of the window.
+// Expected: 3) the first session is selected; 4) the selection does not change.
+func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	var sessions []*session.Model
+	for range 12 {
+		manager.AddSession(80, 24, "title", "status", "sleep", "30")
+		sessions = append(sessions, manager.Selected())
+	}
+	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})
+
+	clickTopRow(manager, 0)
+	require.Same(t, sessions[0], manager.Selected())
+
+	clickTopRow(manager, 50)
+	require.Same(t, sessions[0], manager.Selected())
+}
+
+// In this test we check that a click on a title does not reach any session, and that after the switch
+// the input goes to the newly selected session.
+// User steps: 1) the user opens two sessions which show AAA and BBB; 2) the user clicks the title of the first one;
+// 3) drags the pointer over the first line of the terminal.
+// Expected: 2) no selection is made, the first session is shown; 3) the selected text is AAA.
+func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	firstCmd := manager.AddSession(80, 24, "alpha", "status", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	waitForText(t, manager.Selected(), firstCmd, "AAA")
+	secondCmd := manager.AddSession(80, 24, "beta", "status", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	waitForText(t, manager.Selected(), secondCmd, "BBB")
+
+	cmd := dragMouse(manager, 1, 3, 0)
+	require.Nil(t, cmd)
+	clickTopRow(manager, strings.Index(topRowOf(manager), "alpha"))
+	require.Contains(t, manager.View().Content, "AAA")
+	require.NotContains(t, manager.View().Content, "BBB")
+
+	cmd = dragMouse(manager, 0, 2, 1)
+
+	require.NotNil(t, cmd)
+	selected, ok := cmd().(termview.TextSelectedMsg)
+	require.True(t, ok)
+	require.Equal(t, "AAA", selected.Text)
+}
