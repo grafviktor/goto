@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/grafviktor/termview"
@@ -14,13 +13,6 @@ import (
 	"github.com/grafviktor/goto/internal/utils"
 )
 
-const (
-	messageDisplayTime          = 2 * time.Second
-	defaultNotificationAreaText = "ctrl+b sidebar"
-)
-
-type clearStatusMsg struct{}
-
 type iLogger interface {
 	Debug(format string, args ...any)
 	// TODO: get rid of unused methods in logger
@@ -29,14 +21,12 @@ type iLogger interface {
 }
 
 type Model struct {
-	term                        termview.Model
-	command                     string
-	stdErr                      io.Writer
-	title                       string
-	statusLineText              string
-	defaultNotificationAreaText string
-	currentNotificationAreaText string
-	logger                      iLogger
+	term           termview.Model
+	command        string
+	stdErr         io.Writer
+	title          string
+	statusLineText string
+	logger         iLogger
 }
 
 func New(initialWidth, initialHeight int, log iLogger, commandAndArgs ...string) (Model, error) {
@@ -52,12 +42,10 @@ func New(initialWidth, initialHeight int, log iLogger, commandAndArgs ...string)
 	}
 
 	m := Model{
-		term:                        term.Focus(),
-		command:                     commandAndArgs[0],
-		stdErr:                      stdErr,
-		defaultNotificationAreaText: defaultNotificationAreaText,
-		currentNotificationAreaText: defaultNotificationAreaText,
-		logger:                      log,
+		term:    term.Focus(),
+		command: commandAndArgs[0],
+		stdErr:  stdErr,
+		logger:  log,
 	}
 
 	return m, nil
@@ -81,31 +69,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		updated, cmd := m.term.Update(msg)
 		m.term = updated
 		return m, cmd
-	case termview.TextSelectedMsg:
-		return m.handleTextSelectedMsg(msg)
-	case clearStatusMsg:
-		m.currentNotificationAreaText = m.defaultNotificationAreaText
-		return m, nil
 	default:
 		updated, cmd := m.term.Update(msg)
 		m.term = updated
 		return m, cmd
 	}
-}
-
-func (m *Model) handleTextSelectedMsg(msg termview.TextSelectedMsg) (tea.Model, tea.Cmd) {
-	if msg.ID != m.term.ID() {
-		return m, nil
-	}
-
-	lines := strings.Split(msg.Text, "\n")
-	m.currentNotificationAreaText = fmt.Sprintf("%d line(s) copied to clipboard", len(lines))
-	return m, tea.Batch(
-		tea.SetClipboard(msg.Text),
-		tea.Tick(messageDisplayTime, func(time.Time) tea.Msg {
-			return clearStatusMsg{}
-		}),
-	)
 }
 
 func (m *Model) handleSessionClose(msg termview.ClosedMsg) tea.Cmd {

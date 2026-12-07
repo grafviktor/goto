@@ -1095,3 +1095,91 @@ func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "LAST", selected.Text)
 }
+
+// statusLineOf returns the last line of the view without the escape sequences.
+func statusLineOf(manager *Model) string {
+	lines := strings.Split(manager.View().Content, "\n")
+
+	return stripANSI(lines[len(lines)-1])
+}
+
+// selectText simulates a text selection in the session and returns the command of the manager.
+func selectText(manager *Model, s *session.Model, text string) tea.Cmd {
+	_, cmd := manager.Update(termview.TextSelectedMsg{ID: s.ID(), Text: text})
+
+	return cmd
+}
+
+// In this test we check that a text selection is copied to the clipboard and shown in the status line.
+// User steps: 1) the user has one session, the status line shows the hint; 2) selects three lines of text with
+// the mouse; 3) the notice time is over.
+// Expected: 1) the hint; 2) the clipboard command and the timer command are returned, the status line shows
+// "3 line(s) copied to clipboard" instead of the hint; 3) the hint is shown again.
+func TestModel_Update_TextSelected(t *testing.T) {
+	manager := newManagerWithSession(t)
+	require.Contains(t, statusLineOf(manager), defaultNotificationAreaText)
+
+	cmd := selectText(manager, manager.Selected(), "one\ntwo\nthree")
+
+	require.NotNil(t, cmd)
+	batch, ok := cmd().(tea.BatchMsg)
+	require.True(t, ok)
+	require.Len(t, batch, 2)
+	// The first command writes to the clipboard, the second one is the timer (it waits, so it is not executed).
+	require.Equal(t, "setClipboardMsg", reflect.TypeOf(batch[0]()).Name())
+	status := statusLineOf(manager)
+	require.Contains(t, status, "3 line(s) copied to clipboard")
+	require.NotContains(t, status, defaultNotificationAreaText)
+	require.Contains(t, status, "mock status")
+
+	manager.Update(clearNoticeMsg{})
+
+	status = statusLineOf(manager)
+	require.Contains(t, status, defaultNotificationAreaText)
+	require.NotContains(t, status, "copied to clipboard")
+}
+
+// In this test we check that a message from a session which is not in the list is ignored.
+// Scenario: send the text selected message with the identity of a session which does not exist.
+// Expected: no command is returned (nothing is copied), the status line still shows the hint.
+func TestModel_Update_TextSelected_UnknownSession(t *testing.T) {
+	manager := newManagerWithSession(t)
+	unknownID := manager.Selected().ID() + 1000
+
+	_, cmd := manager.Update(termview.TextSelectedMsg{ID: unknownID, Text: "text"})
+
+	require.Nil(t, cmd)
+	require.Contains(t, statusLineOf(manager), defaultNotificationAreaText)
+}
+
+// In this test we check that switching to another session does not remove the notice before the timer.
+// User steps: 1) the user opens two sessions; 2) selects text in the second one; 3) presses ctrl+pgup;
+// 4) clicks the title of the second session; 5) the notice time is over.
+// Expected: after steps 2, 3 and 4 the status line shows the notice (with the status text of the selected
+// session); after step 5 the hint is shown.
+func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	manager.AddSession(80, 24, "alpha", "first status", "sleep", "30")
+	manager.AddSession(80, 24, "beta", "second status", "sleep", "30")
+	selectText(manager, manager.Selected(), "text")
+	require.Contains(t, statusLineOf(manager), "1 line(s) copied to clipboard")
+
+	manager.Update(ctrlPgUp)
+
+	status := statusLineOf(manager)
+	require.Contains(t, status, "1 line(s) copied to clipboard")
+	require.Contains(t, status, "first status")
+
+	clickTopRow(manager, strings.Index(topRowOf(manager), "beta"))
+
+	status = statusLineOf(manager)
+	require.Contains(t, status, "1 line(s) copied to clipboard")
+	require.Contains(t, status, "second status")
+
+	manager.Update(clearNoticeMsg{})
+
+	status = statusLineOf(manager)
+	require.Contains(t, status, defaultNotificationAreaText)
+	require.NotContains(t, status, "copied to clipboard")
+}

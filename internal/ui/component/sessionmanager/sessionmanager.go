@@ -2,8 +2,10 @@
 package sessionmanager
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -26,8 +28,15 @@ const (
 	previousSessionKey = "ctrl+pgup"
 )
 
-// defaultNotificationAreaText is shown on the right side of the status line.
-const defaultNotificationAreaText = "ctrl+b sidebar"
+const (
+	// defaultNotificationAreaText is shown on the right side of the status line when there is no notice.
+	defaultNotificationAreaText = "ctrl+b sidebar"
+	// noticeDisplayTime is how long a notice replaces the default text.
+	noticeDisplayTime = 2 * time.Second
+)
+
+// clearNoticeMsg tells that the time of a notice is over.
+type clearNoticeMsg struct{}
 
 // titleEllipsis marks a title which was shortened.
 const titleEllipsis = "…"
@@ -39,14 +48,17 @@ type Model struct {
 	selected int
 	width    int
 	height   int
-	styles   styles
-	logger   iLogger
+	// notice is shown on the right side of the status line. It is shared by all sessions.
+	notice string
+	styles styles
+	logger iLogger
 }
 
 func New(log iLogger) *Model {
 	return &Model{
 		logger: log,
 		styles: defaultStyles(),
+		notice: defaultNotificationAreaText,
 	}
 }
 
@@ -68,6 +80,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.updateSessions(msg)
 	case termview.ClosedMsg:
 		return m, m.handleSessionClosed(msg)
+	case termview.TextSelectedMsg:
+		return m, m.handleTextSelected(msg)
+	case clearNoticeMsg:
+		m.notice = defaultNotificationAreaText
+		return m, nil
 	case tea.MouseMsg:
 		return m, m.handleMouseMsg(msg)
 	case tea.KeyMsg:
@@ -262,10 +279,10 @@ func (m *Model) statusLineView() string {
 
 	// To calculate style paddings from both sides we use m.styles.footer.GetHorizontalFrameSize().
 	availableWidth := m.width - m.styles.footer.GetHorizontalFrameSize()
-	gapSize := availableWidth - lipgloss.Width(statusText) - lipgloss.Width(defaultNotificationAreaText)
+	gapSize := availableWidth - lipgloss.Width(statusText) - lipgloss.Width(m.notice)
 	gapSize = max(gapSize, 1)
 	gap := strings.Repeat(" ", gapSize)
-	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, defaultNotificationAreaText)
+	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, m.notice)
 
 	return m.styles.footer.Render(status)
 }
@@ -314,6 +331,28 @@ func (m *Model) selectSession(index int) {
 	m.Blur()
 	m.selected = index
 	m.Focus()
+}
+
+// handleTextSelected copies the selected text to the clipboard and shows a notice with the number of lines
+// instead of the default text. The notice stays until its timer ends, whichever session is selected in the meantime.
+func (m *Model) handleTextSelected(msg termview.TextSelectedMsg) tea.Cmd {
+	index := slices.IndexFunc(m.sessions, func(s *session.Model) bool {
+		return s.ID() == msg.ID
+	})
+	if index < 0 {
+		// The session has already been removed.
+		return nil
+	}
+
+	lines := strings.Split(msg.Text, "\n")
+	m.notice = fmt.Sprintf("%d line(s) copied to clipboard", len(lines))
+
+	return tea.Batch(
+		tea.SetClipboard(msg.Text),
+		tea.Tick(noticeDisplayTime, func(time.Time) tea.Msg {
+			return clearNoticeMsg{}
+		}),
+	)
 }
 
 // handleSessionClosed removes the session which has ended and returns the message with the outcome.
