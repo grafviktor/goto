@@ -904,3 +904,96 @@ func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "AAA", selected.Text)
 }
+
+// In this test we check which session is selected after the selected first or middle session ends.
+// Scenario: add four sessions, select the second one and end it, select the first one and end it.
+// Expected: after the middle one ends, the previous (first) session is selected; after the first one ends,
+// the new first session (the former third one) is selected. The selected session is focused: it shows the cursor.
+func TestModel_Update_SessionClosed_FirstAndMiddleSession(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	second := addSession(t, manager, "second", "status")
+	third := addSession(t, manager, "third", "status")
+	addSession(t, manager, "fourth", "status")
+	manager.selectSession(1)
+	require.Same(t, second, manager.Selected())
+
+	closeSession(manager, second)
+
+	require.Same(t, first, manager.Selected())
+	require.NotNil(t, first.View().Cursor)
+
+	closeSession(manager, first)
+
+	require.Same(t, third, manager.Selected())
+	require.NotNil(t, third.View().Cursor)
+	require.Len(t, manager.sessions, 2)
+}
+
+// In this test we check that a session which ends with an error is removed and the error is reported.
+// Scenario: add two sessions, end the selected one with exit code 1.
+// Expected: the session is removed, the previous one is selected, and the returned command reports the error
+// with the exit code.
+func TestModel_Update_SessionClosed_Error(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	second := addSession(t, manager, "second", "status")
+
+	_, cmd := manager.Update(termview.ClosedMsg{ID: second.ID(), ProcessExitCode: 1})
+
+	require.NotNil(t, cmd)
+	errorMsg, ok := cmd().(message.RunProcessErrorOccurred)
+	require.True(t, ok)
+	require.Equal(t, constant.ProcessTypeSSHConnect, errorMsg.ProcessType)
+	require.Contains(t, errorMsg.StdErr, "exited with code 1")
+	require.Same(t, first, manager.Selected())
+	require.Len(t, manager.sessions, 1)
+}
+
+// In this test we check that a session is removed when the user types "exit" in a real process.
+// User steps: 1) the user opens a session which only waits, and a shell session, which is selected;
+// 2) types "exit" and presses Enter in the shell.
+// Expected: the shell ends, the terminal-closed message removes it, the first session is selected and the
+// returned command reports the success.
+func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	shellCmd := manager.AddSession(80, 24, "shell", "status", "sh")
+	shell := manager.Selected()
+
+	for _, key := range []tea.KeyPressMsg{
+		{Code: 'e', Text: "e"}, {Code: 'x', Text: "x"}, {Code: 'i', Text: "i"}, {Code: 't', Text: "t"},
+		{Code: tea.KeyEnter},
+	} {
+		manager.Update(key)
+	}
+
+	// Each command waits for the next chunk of the shell output, the last one waits for the end of the process.
+	var outcome tea.Cmd
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for shellCmd != nil {
+			msg := shellCmd()
+			if closed, isClosed := msg.(termview.ClosedMsg); isClosed {
+				_, outcome = manager.Update(closed)
+				return
+			}
+			_, shellCmd = shell.Update(msg)
+		}
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the shell did not end")
+	}
+
+	require.NotNil(t, outcome)
+	require.Equal(t, message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect}, outcome())
+	require.Len(t, manager.sessions, 1)
+	require.Same(t, first, manager.Selected())
+}
