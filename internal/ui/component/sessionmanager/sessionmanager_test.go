@@ -417,7 +417,7 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 
 // In this test we check that a window size message reaches all sessions, including the background ones.
 // Scenario: add two sessions and send a smaller window size.
-// Expected: the background session is resized as well, taking the top row and the status line into account.
+// Expected: the background session is resized as well, without the top row and the status line.
 func TestModel_Update_WindowSizeReachesAllSessions(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -426,7 +426,8 @@ func TestModel_Update_WindowSizeReachesAllSessions(t *testing.T) {
 
 	manager.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
 
-	require.Equal(t, 19, lipgloss.Height(first.View().Content))
+	// The session gets the window height without the top row (1 line) and the status line (2 lines).
+	require.Equal(t, 17, lipgloss.Height(first.View().Content))
 	require.Equal(t, 20, lipgloss.Height(manager.View().Content))
 }
 
@@ -999,4 +1000,98 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	require.Equal(t, message.RunProcessSuccess{ProcessType: constant.ProcessTypeSSHConnect}, outcome())
 	require.Len(t, manager.sessions, 1)
 	require.Same(t, first, manager.Selected())
+}
+
+// In this test we check that the manager draws the status line of the selected session under the terminal.
+// User steps: 1) the user opens a session with the status text "first status"; 2) opens a second one with
+// the status text "second status"; 3) switches back to the first one with ctrl+pgup.
+// Expected: 1) the last line shows the status text and the hint, the border is above it; 2) the status text of
+// the second session; 3) the status text of the first one. The view always has the height of the window.
+func TestModel_View_StatusLine(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	assertStatus := func(expected, notExpected string) {
+		t.Helper()
+
+		lines := strings.Split(manager.View().Content, "\n")
+		require.Len(t, lines, 24)
+		require.Contains(t, lines[23], expected)
+		require.Contains(t, lines[23], defaultNotificationAreaText)
+		require.NotContains(t, manager.View().Content, notExpected)
+		require.Contains(t, lines[22], "─")
+	}
+
+	manager.AddSession(80, 24, "first", "first status", "sleep", "30")
+	assertStatus("first status", "second status")
+
+	manager.AddSession(80, 24, "second", "second status", "sleep", "30")
+	assertStatus("second status", "first status")
+
+	manager.Update(ctrlPgUp)
+	assertStatus("first status", "second status")
+}
+
+// In this test we check that the terminal height is the window height without the top row and the status line,
+// and that the whole view keeps the window height when the window is resized.
+// Scenario: add a session to a 80x24 window, then resize the window to 60x10 and 100x40.
+// Expected: the session is 21 lines high at first (24 - 1 - 2), and the view height always equals the window height.
+func TestModel_View_StatusLine_Heights(t *testing.T) {
+	manager := newManagerWithSession(t)
+	require.Equal(t, 21, lipgloss.Height(manager.Selected().View().Content))
+
+	for _, height := range []int{10, 40} {
+		manager.Update(tea.WindowSizeMsg{Width: 60, Height: height})
+
+		require.Equal(t, height-3, lipgloss.Height(manager.Selected().View().Content))
+		require.Equal(t, height, lipgloss.Height(manager.View().Content))
+	}
+}
+
+// In this test we check that a long status text does not wrap and does not change the height of the screen.
+// Scenario: add a session with a status text which is wider than the window.
+// Expected: the view height equals the window height, the status text is on the last line.
+func TestModel_View_StatusLine_LongText(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	longStatus := "Group: " + strings.Repeat("g", 100)
+
+	manager.AddSession(40, 24, "title", longStatus, "sleep", "30")
+
+	lines := strings.Split(manager.View().Content, "\n")
+	require.Len(t, lines, 24)
+	require.Contains(t, lines[23], "Group:")
+}
+
+// In this test we check that mouse events on the status line do not reach the session.
+// User steps: the user presses the left button on the status line text, on the border above it, drags the pointer
+// and releases it.
+// Expected: the session gets no mouse events, so no text is selected and no command is returned.
+func TestModel_Update_MouseOnStatusLine(t *testing.T) {
+	manager := newManagerWithOutput(t)
+
+	// The window is 80x24: the border is on the line 22, the status text on the line 23.
+	for _, y := range []int{22, 23} {
+		cmd := dragMouse(manager, 0, 5, y)
+
+		require.Nil(t, cmd)
+	}
+}
+
+// In this test we check that the last line of the terminal can still be selected, right above the status line.
+// User steps: the terminal prints 20 empty lines and then the text "LAST", so the text is on the last terminal
+// line (the screen line 21, because the top row takes the line 0); the user drags the pointer over it.
+// Expected: the text is selected, because the last terminal line is not covered by the status line.
+func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	script := "i=0; while [ $i -lt 20 ]; do echo; i=$((i+1)); done; printf 'LAST'; sleep 30"
+	cmd := manager.AddSession(80, 24, "title", "status", "sh", "-c", script)
+	waitForText(t, manager.Selected(), cmd, "LAST")
+
+	selection := dragMouse(manager, 0, 3, 21)
+
+	require.NotNil(t, selection)
+	selected, ok := selection().(termview.TextSelectedMsg)
+	require.True(t, ok)
+	require.Equal(t, "LAST", selected.Text)
 }

@@ -10,6 +10,7 @@ type styles struct {
 	topRow        lipgloss.Style
 	selectedTitle lipgloss.Style
 	title         lipgloss.Style
+	footer        lipgloss.Style
 }
 
 func defaultStyles() styles {
@@ -19,5 +20,6 @@ func defaultStyles() styles {
 		topRow:        theme.TopRow,
 		selectedTitle: theme.SelectedTitle,
 		title:         theme.Title,
+		footer:        theme.Footer,
 	}
 }

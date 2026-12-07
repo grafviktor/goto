@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/grafviktor/termview"
 
 	"github.com/grafviktor/goto/internal/constant"
@@ -15,9 +14,7 @@ import (
 	"github.com/grafviktor/goto/internal/utils"
 )
 
-// Only used in `New`. Need to find a way to calculate this dynamically, as it may change.
 const (
-	statusHeight                = 2
 	messageDisplayTime          = 2 * time.Second
 	defaultNotificationAreaText = "ctrl+b sidebar"
 )
@@ -35,7 +32,6 @@ type Model struct {
 	term                        termview.Model
 	command                     string
 	stdErr                      io.Writer
-	styles                      styles
 	title                       string
 	statusLineText              string
 	defaultNotificationAreaText string
@@ -49,7 +45,7 @@ func New(initialWidth, initialHeight int, log iLogger, commandAndArgs ...string)
 		termview.WithCommand(commandAndArgs[0], commandAndArgs[1:]...),
 		termview.WithStdErr(stdErr),
 		termview.WithInitialWidth(initialWidth),
-		termview.WithInitialHeight(initialHeight-statusHeight),
+		termview.WithInitialHeight(initialHeight),
 	)
 	if err != nil {
 		return Model{}, err
@@ -59,7 +55,6 @@ func New(initialWidth, initialHeight int, log iLogger, commandAndArgs ...string)
 		term:                        term.Focus(),
 		command:                     commandAndArgs[0],
 		stdErr:                      stdErr,
-		styles:                      defaultStyles(),
 		defaultNotificationAreaText: defaultNotificationAreaText,
 		currentNotificationAreaText: defaultNotificationAreaText,
 		logger:                      log,
@@ -82,13 +77,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd := m.handleSessionClose(msg)
 		return m, cmd
 	case tea.WindowSizeMsg:
-		msg.Height -= lipgloss.Height(m.statusView())
 		m.logger.Debug("[UI] Set session window size: %d %d", msg.Width, msg.Height)
 		updated, cmd := m.term.Update(msg)
 		m.term = updated
 		return m, cmd
-	case tea.MouseMsg:
-		return m.handleMouseMsg(msg)
 	case termview.TextSelectedMsg:
 		return m.handleTextSelectedMsg(msg)
 	case clearStatusMsg:
@@ -99,17 +91,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.term = updated
 		return m, cmd
 	}
-}
-
-func (m *Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if msg.Mouse().Y > m.term.Height() {
-		// Skip mouse events in the status area.
-		return m, nil
-	}
-
-	updated, cmd := m.term.Update(msg)
-	m.term = updated
-	return m, cmd
 }
 
 func (m *Model) handleTextSelectedMsg(msg termview.TextSelectedMsg) (tea.Model, tea.Cmd) {
@@ -159,23 +140,11 @@ func (m *Model) handleSessionClose(msg termview.ClosedMsg) tea.Cmd {
 	})
 }
 
+// View renders the terminal only. The session manager draws everything around it.
 func (m *Model) View() tea.View {
-	termView := m.term.View()
-	statusView := m.statusView()
-	joinedView := lipgloss.JoinVertical(lipgloss.Top, termView, statusView)
-	v := tea.NewView(joinedView)
+	v := tea.NewView(m.term.View())
 	v.Cursor = m.term.Cursor()
 	return v
-}
-
-func (m *Model) statusView() string {
-	// To calculate style paddings from both sides we use m.styles.footer.GetHorizontalFrameSize().
-	availableWidth := m.term.Width() - m.styles.footer.GetHorizontalFrameSize()
-	gapSize := availableWidth - lipgloss.Width(m.statusLineText) - lipgloss.Width(m.currentNotificationAreaText)
-	gapSize = max(gapSize, 1)
-	gap := strings.Repeat(" ", gapSize)
-	status := lipgloss.JoinHorizontal(lipgloss.Top, m.statusLineText, gap, m.currentNotificationAreaText)
-	return m.styles.footer.Render(status)
 }
 
 // SetTitle sets the title of the remote machine. The session manager shows it in the top row.
@@ -193,8 +162,14 @@ func (m *Model) Title() string {
 	return m.title
 }
 
+// SetStatus sets the status text of the remote machine. The session manager shows it in the status line.
 func (m *Model) SetStatus(status string) {
 	m.statusLineText = status
+}
+
+// Status returns the status text of the remote machine.
+func (m *Model) Status() string {
+	return m.statusLineText
 }
 
 // Focus lets the embedded terminal receive keyboard input.

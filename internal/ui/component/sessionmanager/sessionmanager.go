@@ -26,6 +26,9 @@ const (
 	previousSessionKey = "ctrl+pgup"
 )
 
+// defaultNotificationAreaText is shown on the right side of the status line.
+const defaultNotificationAreaText = "ctrl+b sidebar"
+
 // titleEllipsis marks a title which was shortened.
 const titleEllipsis = "…"
 
@@ -35,6 +38,7 @@ type Model struct {
 	sessions []*session.Model
 	selected int
 	width    int
+	height   int
 	styles   styles
 	logger   iLogger
 }
@@ -55,8 +59,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
-		// The top row takes some lines, sessions get the rest.
-		msg.Height -= m.topRowHeight()
+		m.height = msg.Height
+		// The top row and the status line take some lines, sessions get the rest.
+		topRowHeight := m.topRowHeight()
+		statusLineHeight := m.statusLineHeight()
+		msg.Height -= topRowHeight + statusLineHeight
 
 		return m, m.updateSessions(msg)
 	case termview.ClosedMsg:
@@ -71,7 +78,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // handleMouseMsg selects a session when a title in the top row is clicked, and forwards mouse events
-// below the top row to the selected session. The events on the top row are never sent to a session.
+// between the top row and the status line to the selected session. The events on the top row and on the status
+// line are never sent to a session.
 func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
 	selected := m.Selected()
 	if selected == nil {
@@ -86,6 +94,13 @@ func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
 			m.selectTabAt(click.X)
 		}
 
+		return nil
+	}
+
+	statusLineHeight := m.statusLineHeight()
+	statusLineTop := m.height - statusLineHeight
+	if msg.Mouse().Y >= statusLineTop {
+		// Do not send events on the status line to the remote machine.
 		return nil
 	}
 
@@ -169,7 +184,8 @@ func (m *Model) View() tea.View {
 
 	topRow := m.topRowView()
 	sessionView := selected.View()
-	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Top, topRow, sessionView.Content))
+	statusLine := m.statusLineView()
+	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Top, topRow, sessionView.Content, statusLine))
 	if sessionView.Cursor != nil {
 		// The session does not know about the top row, so move the cursor down.
 		v.Cursor = sessionView.Cursor
@@ -235,6 +251,30 @@ func (m *Model) selectTabAt(x int) {
 	}
 }
 
+// statusLineView renders the status line under the session. It shows the status text of the selected
+// session on the left and the notification area on the right.
+func (m *Model) statusLineView() string {
+	var statusText string
+	selected := m.Selected()
+	if selected != nil {
+		statusText = selected.Status()
+	}
+
+	// To calculate style paddings from both sides we use m.styles.footer.GetHorizontalFrameSize().
+	availableWidth := m.width - m.styles.footer.GetHorizontalFrameSize()
+	gapSize := availableWidth - lipgloss.Width(statusText) - lipgloss.Width(defaultNotificationAreaText)
+	gapSize = max(gapSize, 1)
+	gap := strings.Repeat(" ", gapSize)
+	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, defaultNotificationAreaText)
+
+	return m.styles.footer.Render(status)
+}
+
+// statusLineHeight is the text line and the border above it.
+func (m *Model) statusLineHeight() int {
+	return lipgloss.Height(m.statusLineView())
+}
+
 // topRowHeight is one text line.
 func (m *Model) topRowHeight() int {
 	return lipgloss.Height(m.topRowView())
@@ -244,7 +284,10 @@ func (m *Model) topRowHeight() int {
 // The sessions which are already in the list keep running in the background.
 func (m *Model) AddSession(width, height int, title, status string, commandAndArgs ...string) tea.Cmd {
 	m.width = width
-	height -= m.topRowHeight()
+	m.height = height
+	topRowHeight := m.topRowHeight()
+	statusLineHeight := m.statusLineHeight()
+	height -= topRowHeight + statusLineHeight
 	newSession, err := session.New(width, height, m.logger, commandAndArgs...)
 	if err != nil {
 		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)

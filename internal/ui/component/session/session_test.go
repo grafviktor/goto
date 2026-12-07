@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/grafviktor/termview"
 	"github.com/stretchr/testify/require"
 
@@ -56,37 +57,29 @@ func TestUpdate(t *testing.T) {
 }
 
 func TestUpdate_WindowSizeMsg(t *testing.T) {
-	// Test that terminal which we're wrapping will get its size
-	// with status line height substracted. Testing both cases
-	// when create and update terminal.
+	// Test that terminal which we're wrapping gets the size it was given, because the status
+	// line is drawn by the session manager. Testing both cases when create and update terminal.
 	m, _ := New(80, 24, &mocklogger.Logger{}, "hostname")
 	require.Equal(t, 80, m.term.Width())
-	require.Equal(t, 22, m.term.Height())
+	require.Equal(t, 24, m.term.Height())
 
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
 	require.Equal(t, 100, m.term.Width())
-	require.Equal(t, 48, m.term.Height())
+	require.Equal(t, 50, m.term.Height())
 }
 
-func TestUpdate_MouseMsg(t *testing.T) {
-	// Test that if we click on a position outside the terminal area, the mouse event is ignored.
+// In this test we check that the session renders the terminal only: no status line is drawn.
+// Scenario: create a session with a status text and render it.
+// Expected: the view has the height of the terminal, the status text is available via Status(), but not rendered.
+func TestView_TerminalOnly(t *testing.T) {
 	m, _ := New(80, 24, &mocklogger.Logger{}, "hostname")
-	// Remember, the terminal height is lower, than the whole component height, because of the
-	// status line.
-	require.Equal(t, 22, m.term.Height())
-	// Now click one pixel below the terminal and start dragging the one pixel right.
-	// Mouse release event will be ignored, because it is outside the terminal area.
-	m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: 10, Y: 23})
-	m.Update(tea.MouseMotionMsg{Button: tea.MouseLeft, X: 11, Y: 23})
-	_, cmd := m.Update(tea.MouseReleaseMsg{Button: tea.MouseLeft, X: 11, Y: 23})
-	// It'll return nil
-	require.Nil(t, cmd)
-	// Now click on the last row of the terminal and start dragging the one pixel right.
-	m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: 10, Y: 22})
-	m.Update(tea.MouseMotionMsg{Button: tea.MouseLeft, X: 11, Y: 22})
-	_, cmd = m.Update(tea.MouseReleaseMsg{Button: tea.MouseLeft, X: 11, Y: 22})
-	// This time, the message will be handled by the termview and we should get non-nil cmd
-	require.NotNil(t, cmd)
+	m.SetStatus("mock status")
+
+	view := m.View()
+
+	require.Equal(t, 24, lipgloss.Height(view.Content))
+	require.NotContains(t, view.Content, "mock status")
+	require.Equal(t, "mock status", m.Status())
 }
 
 func TestUpdate_HandleTextSelectedMsg(t *testing.T) {

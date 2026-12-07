@@ -71,7 +71,6 @@ type AppStyles struct {
 	EditForm       EditForm
 	ListExtra      ListExtraStyles
 	SplitView      SplitViewStyles
-	Session        SessionStyles
 	SessionManager SessionManagerStyles
 }
 
@@ -84,7 +83,6 @@ func (t *Theme) computeStyles() {
 		ListHelp:       t.listHelpStyles(),
 		EditForm:       t.editFormStyles(),
 		SplitView:      t.splitViewStyles(),
-		Session:        t.sessionStyles(),
 		SessionManager: t.sessionManagerStyles(),
 	}
 }
@@ -270,24 +268,11 @@ func (t *Theme) editFormStyles() EditForm {
 	return s
 }
 
-type SessionStyles struct {
-	Footer lipgloss.Style
-}
-
-func (t *Theme) sessionStyles() SessionStyles {
-	return SessionStyles{
-		Footer: lipgloss.NewStyle().
-			Padding(0, 1).
-			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
-			Border(lipgloss.NormalBorder(), true, false, false, false).
-			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
-	}
-}
-
 type SessionManagerStyles struct {
 	TopRow        lipgloss.Style
 	SelectedTitle lipgloss.Style
 	Title         lipgloss.Style
+	Footer        lipgloss.Style
 }
 
 // sessionManagerStyles draws the top row in the same way as the host list title.
@@ -306,6 +291,11 @@ func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Foreground(t.Colors.TextColorTitle.toLipgloss()).
 			Padding(0, 1),
+		Footer: lipgloss.NewStyle().
+			Padding(0, 1).
+			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Border(lipgloss.NormalBorder(), true, false, false, false).
+			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
 	}
 }
 
