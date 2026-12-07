@@ -183,10 +183,6 @@ func (m *Model) View() tea.View {
 // The row is always one line of the window width. Titles are shortened when they do not fit, and if there
 // are too many sessions, the tabs on the right are cut off.
 func (m *Model) topRowView() string {
-	if len(m.sessions) <= 1 {
-		return m.singleTitleView()
-	}
-
 	titles := m.tabViews()
 	row := strings.Join(titles, "")
 	// There is no room even for empty tabs. Cut the row, otherwise it wraps and breaks the layout.
@@ -200,6 +196,10 @@ func (m *Model) topRowView() string {
 // tabViews renders a tab for each session. Each tab gets an equal part of the row, a longer title is shortened.
 // The top row and the hit test of a click use it, so they always have the same layout.
 func (m *Model) tabViews() []string {
+	if len(m.sessions) == 0 {
+		return nil
+	}
+
 	// Both title styles have the same horizontal padding.
 	frameSize := m.styles.title.GetHorizontalFrameSize()
 	maxTitleWidth := max(m.width/len(m.sessions)-frameSize, 0)
@@ -220,7 +220,7 @@ func (m *Model) tabViews() []string {
 // selectTabAt selects the session whose tab is rendered at the column x of the top row.
 // Nothing changes if there is no tab at that column, for instance in the empty area of the row.
 func (m *Model) selectTabAt(x int) {
-	if len(m.sessions) < 2 || x >= m.width {
+	if x >= m.width {
 		return
 	}
 
@@ -233,21 +233,6 @@ func (m *Model) selectTabAt(x int) {
 		}
 		tabStart = tabEnd
 	}
-}
-
-// singleTitleView renders the top row when there is one session at most.
-func (m *Model) singleTitleView() string {
-	var title string
-	selected := m.Selected()
-	if selected != nil {
-		title = selected.Title()
-	}
-
-	availableWidth := m.width - m.styles.topRow.GetHorizontalFrameSize()
-	// Truncate the title, otherwise a long title wraps and breaks the layout.
-	title = lipgloss.NewStyle().MaxWidth(max(availableWidth, 0)).Render(title)
-
-	return m.styles.topRow.Width(m.width).Render(title)
 }
 
 // topRowHeight is one text line.

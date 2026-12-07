@@ -965,7 +965,10 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	shell := manager.Selected()
 
 	for _, key := range []tea.KeyPressMsg{
-		{Code: 'e', Text: "e"}, {Code: 'x', Text: "x"}, {Code: 'i', Text: "i"}, {Code: 't', Text: "t"},
+		{Code: 'e', Text: "e"},
+		{Code: 'x', Text: "x"},
+		{Code: 'i', Text: "i"},
+		{Code: 't', Text: "t"},
 		{Code: tea.KeyEnter},
 	} {
 		manager.Update(key)
