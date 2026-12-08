@@ -81,6 +81,17 @@ func TestView_TerminalOnly(t *testing.T) {
 	require.Equal(t, "mock status", m.Status())
 }
 
+// In this test we check that the session exposes the process ID of the started command.
+// Scenario: start a session with a long-running command.
+// Expected: PID() returns a positive number.
+func TestPID(t *testing.T) {
+	m, err := New(80, 24, &mocklogger.Logger{}, "sleep", "30")
+	require.NoError(t, err)
+	t.Cleanup(m.Close)
+
+	require.Positive(t, m.PID())
+}
+
 func TestHandleSessionClose(t *testing.T) {
 	tests := []struct {
 		name           string

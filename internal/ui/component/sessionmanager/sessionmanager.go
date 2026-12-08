@@ -299,7 +299,7 @@ func (m *Model) topRowHeight() int {
 
 // AddSession creates a session, adds it to the end of the list, selects and focuses it.
 // The sessions which are already in the list keep running in the background.
-func (m *Model) AddSession(width, height int, title, status string, commandAndArgs ...string) tea.Cmd {
+func (m *Model) AddSession(width, height int, title string, commandAndArgs ...string) tea.Cmd {
 	m.width = width
 	m.height = height
 	topRowHeight := m.topRowHeight()
@@ -316,7 +316,6 @@ func (m *Model) AddSession(width, height int, title, status string, commandAndAr
 	}
 
 	newSession.SetTitle(title)
-	newSession.SetStatus(status)
 	m.Blur()
 	m.sessions = append(m.sessions, &newSession)
 	m.selected = len(m.sessions) - 1

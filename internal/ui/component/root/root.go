@@ -91,6 +91,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.logger.Debug("[UI] Connect to focused SSH host")
 		m.logger.Debug("[EXEC] Build ssh connect command for hostname: %v, title: %v",
 			msg.Host.Address, msg.Host.Title)
+
 		if m.appState.EmbeddedTerminalEnabled {
 			m.logger.Debug("[EXEC] Use embedded terminal for SSH connection")
 			return m, m.dispatchProcessSSHConnectWithEmbeddedTerminal(msg)
@@ -419,14 +420,18 @@ func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunPro
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
 
-	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title)
 	title := msg.Host.Title
 	previousSelected := m.sessions.Selected()
-	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, title, statusText, commandAndArgs...)
-	if m.sessions.Selected() == previousSelected {
+	// The status text needs the process ID, which is known only after the session starts, so it's set below.
+	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, title, commandAndArgs...)
+	selected := m.sessions.Selected()
+	if selected == previousSelected {
 		// The session was not started. Leave the running sessions and the layout as they are.
 		return cmd
 	}
+
+	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title, selected.PID())
+	selected.SetStatus(statusText)
 
 	if m.layout == layoutSplit {
 		// Hide the sidebar and resize all sessions to the full screen.
@@ -438,13 +443,13 @@ func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunPro
 	return cmd
 }
 
-func (m *Model) formatSessionStatus(group, host, alias string) string {
+func (m *Model) formatSessionStatus(group, host, alias string, pid int) string {
 	var sb strings.Builder
 	if !utils.StringEmpty(&group) {
 		fmt.Fprintf(&sb, "Group: %s • ", group)
 	}
 
-	fmt.Fprintf(&sb, "Host: %s", host)
+	fmt.Fprintf(&sb, "Host: %s • PID: %d", host, pid)
 
 	return sb.String()
 }

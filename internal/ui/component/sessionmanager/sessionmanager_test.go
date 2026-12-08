@@ -24,7 +24,7 @@ func newManagerWithSession(t *testing.T) *Model {
 
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(80, 24, "title", "mock status", "sleep", "30")
+	addSession(t, manager, "title", "mock status")
 	require.True(t, manager.HasSessions())
 
 	return manager
@@ -62,9 +62,11 @@ func TestModel_AddSession(t *testing.T) {
 func addSession(t *testing.T, manager *Model, title, status string) *session.Model {
 	t.Helper()
 
-	manager.AddSession(80, 24, title, status, "sleep", "30")
+	manager.AddSession(80, 24, title, "sleep", "30")
+	selected := manager.Selected()
+	selected.SetStatus(status)
 
-	return manager.Selected()
+	return selected
 }
 
 // In this test we check that adding a session keeps the existing sessions running in the background.
@@ -74,7 +76,7 @@ func TestModel_AddSession_KeepsExistingSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 	previous := manager.Selected()
 
-	manager.AddSession(80, 24, "title", "second status", "sleep", "30")
+	addSession(t, manager, "title", "second status")
 
 	require.False(t, previous.Closed())
 	require.NotSame(t, previous, manager.Selected())
@@ -107,7 +109,7 @@ func TestModel_AddSession_SameHostTwice(t *testing.T) {
 func TestModel_AddSession_Error(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 
-	cmd := manager.AddSession(80, 24, "title", "status", "no_such_binary", "test")
+	cmd := manager.AddSession(80, 24, "title", "no_such_binary", "test")
 
 	require.False(t, manager.HasSessions())
 	require.NotNil(t, cmd)
@@ -181,7 +183,7 @@ func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 10)
-	manager.AddSession(40, 24, longTitle, "status", "sleep", "30")
+	manager.AddSession(40, 24, longTitle, "sleep", "30")
 
 	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
 	topRow := strings.Split(manager.View().Content, "\n")[0]
@@ -234,7 +236,7 @@ func newManagerWithOutput(t *testing.T) *Model {
 
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	cmd := manager.AddSession(80, 24, "title", "status", "sh", "-c", "printf 'AAA\\nBBB\\nCCC\\n'; sleep 30")
+	cmd := manager.AddSession(80, 24, "title", "sh", "-c", "printf 'AAA\\nBBB\\nCCC\\n'; sleep 30")
 
 	// Each command waits for the next chunk of the process output.
 	done := make(chan struct{})
@@ -307,7 +309,7 @@ func TestModel_AddSession_ErrorKeepsExistingSessions(t *testing.T) {
 	manager := newManagerWithSession(t)
 	existing := manager.Selected()
 
-	cmd := manager.AddSession(80, 24, "title", "status", "no_such_binary", "test")
+	cmd := manager.AddSession(80, 24, "title", "no_such_binary", "test")
 
 	require.NotNil(t, cmd)
 	_, isError := cmd().(message.RunProcessErrorOccurred)
@@ -365,9 +367,9 @@ func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(80, 24, "first", "status", "cat")
+	manager.AddSession(80, 24, "first", "cat")
 	first := manager.Selected()
-	secondCmd := manager.AddSession(80, 24, "second", "status", "cat")
+	secondCmd := manager.AddSession(80, 24, "second", "cat")
 	second := manager.Selected()
 
 	manager.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
@@ -403,8 +405,8 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	// The first session prints nothing, so a selection routed to it would be empty.
-	manager.AddSession(80, 24, "first", "status", "sleep", "30")
-	secondCmd := manager.AddSession(80, 24, "second", "status", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	manager.AddSession(80, 24, "first", "sleep", "30")
+	secondCmd := manager.AddSession(80, 24, "second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 
 	cmd := dragMouse(manager, 0, 2, 1)
@@ -528,9 +530,9 @@ func topRowOf(manager *Model) string {
 func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(40, 24, "alpha-"+strings.Repeat("a", 40), "status", "sleep", "30")
-	manager.AddSession(40, 24, "beta-"+strings.Repeat("b", 40), "status", "sleep", "30")
-	manager.AddSession(40, 24, "gamma-"+strings.Repeat("c", 40), "status", "sleep", "30")
+	manager.AddSession(40, 24, "alpha-"+strings.Repeat("a", 40), "sleep", "30")
+	manager.AddSession(40, 24, "beta-"+strings.Repeat("b", 40), "sleep", "30")
+	manager.AddSession(40, 24, "gamma-"+strings.Repeat("c", 40), "sleep", "30")
 
 	content := manager.View().Content
 	topRow := topRowOf(manager)
@@ -568,7 +570,7 @@ func TestModel_View_TopRow_ManySessions(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	for i := range 12 {
-		manager.AddSession(30, 24, "session number "+strings.Repeat("x", i), "status", "sleep", "30")
+		manager.AddSession(30, 24, "session number "+strings.Repeat("x", i), "sleep", "30")
 	}
 
 	require.Equal(t, 30, lipgloss.Width(topRowOf(manager)))
@@ -620,8 +622,8 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
-	manager.AddSession(30, 24, longTitle, "status", "sleep", "30")
-	secondCmd := manager.AddSession(30, 24, longTitle, "status", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	manager.AddSession(30, 24, longTitle, "sleep", "30")
+	secondCmd := manager.AddSession(30, 24, longTitle, "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 	sessionCursor := manager.Selected().View().Cursor
 	require.NotNil(t, sessionCursor)
@@ -695,9 +697,11 @@ func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, "first", "status-first", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	firstCmd := manager.AddSession(80, 24, "first", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	manager.Selected().SetStatus("status-first")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
-	secondCmd := manager.AddSession(80, 24, "second", "status-second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	secondCmd := manager.AddSession(80, 24, "second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	manager.Selected().SetStatus("status-second")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 	require.Contains(t, manager.View().Content, "BBB")
 
@@ -721,9 +725,9 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, "first", "status", "cat")
+	firstCmd := manager.AddSession(80, 24, "first", "cat")
 	first := manager.Selected()
-	manager.AddSession(80, 24, "second", "status", "cat")
+	manager.AddSession(80, 24, "second", "cat")
 	second := manager.Selected()
 
 	manager.Update(ctrlPgUp)
@@ -842,7 +846,7 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 	longTitle := strings.Repeat("a long title ", 5)
 	var sessions []*session.Model
 	for range 3 {
-		manager.AddSession(30, 24, longTitle, "status", "sleep", "30")
+		manager.AddSession(30, 24, longTitle, "sleep", "30")
 		sessions = append(sessions, manager.Selected())
 	}
 	// Each tab takes a third of the row: 10 columns.
@@ -867,7 +871,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 	t.Cleanup(manager.CloseAll)
 	var sessions []*session.Model
 	for range 12 {
-		manager.AddSession(80, 24, "title", "status", "sleep", "30")
+		manager.AddSession(80, 24, "title", "sleep", "30")
 		sessions = append(sessions, manager.Selected())
 	}
 	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})
@@ -887,9 +891,9 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, "alpha", "status", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	firstCmd := manager.AddSession(80, 24, "alpha", "sh", "-c", "printf 'AAA\\n'; sleep 30")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
-	secondCmd := manager.AddSession(80, 24, "beta", "status", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	secondCmd := manager.AddSession(80, 24, "beta", "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 
 	cmd := dragMouse(manager, 1, 3, 0)
@@ -962,7 +966,7 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
-	shellCmd := manager.AddSession(80, 24, "shell", "status", "sh")
+	shellCmd := manager.AddSession(80, 24, "shell", "sh")
 	shell := manager.Selected()
 
 	for _, key := range []tea.KeyPressMsg{
@@ -1021,10 +1025,10 @@ func TestModel_View_StatusLine(t *testing.T) {
 		require.Contains(t, lines[22], "─")
 	}
 
-	manager.AddSession(80, 24, "first", "first status", "sleep", "30")
+	addSession(t, manager, "first", "first status")
 	assertStatus("first status", "second status")
 
-	manager.AddSession(80, 24, "second", "second status", "sleep", "30")
+	addSession(t, manager, "second", "second status")
 	assertStatus("second status", "first status")
 
 	manager.Update(ctrlPgUp)
@@ -1055,7 +1059,7 @@ func TestModel_View_StatusLine_LongText(t *testing.T) {
 	t.Cleanup(manager.CloseAll)
 	longStatus := "Group: " + strings.Repeat("g", 100)
 
-	manager.AddSession(40, 24, "title", longStatus, "sleep", "30")
+	addSession(t, manager, "title", longStatus)
 
 	lines := strings.Split(manager.View().Content, "\n")
 	require.Len(t, lines, 24)
@@ -1085,7 +1089,7 @@ func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	script := "i=0; while [ $i -lt 20 ]; do echo; i=$((i+1)); done; printf 'LAST'; sleep 30"
-	cmd := manager.AddSession(80, 24, "title", "status", "sh", "-c", script)
+	cmd := manager.AddSession(80, 24, "title", "sh", "-c", script)
 	waitForText(t, manager.Selected(), cmd, "LAST")
 
 	selection := dragMouse(manager, 0, 3, 21)
@@ -1160,8 +1164,8 @@ func TestModel_Update_TextSelected_UnknownSession(t *testing.T) {
 func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(80, 24, "alpha", "first status", "sleep", "30")
-	manager.AddSession(80, 24, "beta", "second status", "sleep", "30")
+	addSession(t, manager, "alpha", "first status")
+	addSession(t, manager, "beta", "second status")
 	selectText(manager, manager.Selected(), "text")
 	require.Contains(t, statusLineOf(manager), "1 line(s) copied to clipboard")
 

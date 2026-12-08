@@ -3,6 +3,7 @@ package root
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"runtime"
@@ -140,6 +141,22 @@ func TestModel_dispatchProcessSSHConnectWithEmbeddedTerminal(t *testing.T) {
 	require.Equal(t, "OutputMsg", reflect.TypeOf(cmd()).Name())
 	require.True(t, model.sessions.HasSessions())
 	require.Equal(t, layoutSession, model.layout)
+}
+
+// In this test we check that the session status text contains the host and the process ID.
+// Scenario: connect to a host with the embedded terminal.
+// Expected: the status of the selected session is "Host: localhost • PID: <pid of the session process>".
+func TestModel_dispatchProcessSSHConnectWithEmbeddedTerminal_StatusHasPID(t *testing.T) {
+	appState := MockAppState()
+	appState.EmbeddedTerminalEnabled = true
+	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+	t.Cleanup(model.closeSession)
+
+	model.dispatchProcessSSHConnectWithEmbeddedTerminal(newMockSSHConnectMsg())
+
+	selected := model.sessions.Selected()
+	require.Positive(t, selected.PID())
+	require.Equal(t, fmt.Sprintf("Host: localhost • PID: %d", selected.PID()), selected.Status())
 }
 
 // In this test we check who handles the SSH connect message: the root model opens the session
@@ -473,7 +490,8 @@ func newMockModelWithSession(t *testing.T) *Model {
 
 	// AddSession initialises the session, which starts the goroutine that forwards the key presses
 	// to the process. Without it, sending a key blocks.
-	_ = model.sessions.AddSession(appState.Width, appState.Height, "mock title", "mock session status", "sleep", "30")
+	_ = model.sessions.AddSession(appState.Width, appState.Height, "mock title", "sleep", "30")
+	model.sessions.Selected().SetStatus("mock session status")
 	require.True(t, model.sessions.HasSessions())
 	model.layout = layoutSession
 	t.Cleanup(model.closeSession)
@@ -649,7 +667,7 @@ func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 func TestModel_Update_FailedStartKeepsSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 	running := model.sessions.Selected()
-	failedStartCmd := model.sessions.AddSession(80, 24, "title", "status", "no_such_binary")
+	failedStartCmd := model.sessions.AddSession(80, 24, "title", "no_such_binary")
 	require.NotNil(t, failedStartCmd)
 
 	model.Update(failedStartCmd())

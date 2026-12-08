@@ -125,6 +125,11 @@ func (m *Model) ID() int {
 	return m.term.ID()
 }
 
+// PID returns the process ID of the local SSH client which runs in the embedded terminal.
+func (m *Model) PID() int {
+	return m.term.PID()
+}
+
 // Title returns the title of the remote machine.
 func (m *Model) Title() string {
 	return m.title
