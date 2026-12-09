@@ -209,7 +209,7 @@ func TestModel_Update_WindowSizeMsg_TopRowHeight(t *testing.T) {
 
 		lines := strings.Split(manager.View().Content, "\n")
 		require.Len(t, lines, height)
-		require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
+		require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar • ctrl+pgup/pgdown tabs")
 	}
 }
 

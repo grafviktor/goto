@@ -30,7 +30,7 @@ const (
 
 const (
 	// defaultNotificationAreaText is shown on the right side of the status line when there is no notice.
-	defaultNotificationAreaText = "ctrl+b sidebar"
+	defaultNotificationAreaText = "ctrl+b sidebar • ctrl+pgup/pgdown tabs"
 	// noticeDisplayTime is how long a notice replaces the default text.
 	noticeDisplayTime = 2 * time.Second
 )
@@ -283,6 +283,9 @@ func (m *Model) statusLineView() string {
 	gapSize = max(gapSize, 1)
 	gap := strings.Repeat(" ", gapSize)
 	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, m.notice)
+	if availableWidth > 0 && lipgloss.Width(status) > availableWidth {
+		status = ansi.Truncate(status, availableWidth, "")
+	}
 
 	return m.styles.footer.Render(status)
 }
