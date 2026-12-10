@@ -17,6 +17,7 @@ import (
 	"github.com/grafviktor/goto/internal/ui/component/sessionmanager"
 	"github.com/grafviktor/goto/internal/ui/component/sidebar"
 	"github.com/grafviktor/goto/internal/ui/component/splitview"
+	"github.com/grafviktor/goto/internal/ui/keybindings"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -27,8 +28,6 @@ type iLogger interface {
 	Warn(format string, args ...any)
 	Error(format string, args ...any)
 }
-
-const sessionHostListKey = "ctrl+b"
 
 // layout defines which components are shown on the screen.
 type layout int
@@ -53,25 +52,27 @@ func New(
 	sidebarModel := sidebar.New(ctx, storage, appState, log)
 
 	return Model{
-		sidebar:  &sidebarModel,
-		sessions: sessionmanager.New(log),
-		appState: appState,
-		logger:   log,
+		sidebar:     &sidebarModel,
+		sessions:    sessionmanager.New(log),
+		appState:    appState,
+		logger:      log,
+		keybindings: keybindings.Get(),
 	}
 }
 
 // Model is the root UI model. It wraps the sidebar, which contains the host list,
 // the group list, the host edit form and the message view.
 type Model struct {
-	sidebar   *sidebar.Model
-	appState  *state.State
-	logger    iLogger
-	viewport  viewport.Model
-	ready     bool
-	layout    layout
-	sessions  *sessionmanager.Model
-	splitView *splitview.Model
-	exitErr   error
+	sidebar     *sidebar.Model
+	appState    *state.State
+	logger      iLogger
+	viewport    viewport.Model
+	ready       bool
+	layout      layout
+	sessions    *sessionmanager.Model
+	splitView   *splitview.Model
+	keybindings *keybindings.Keybindings
+	exitErr     error
 }
 
 func (m *Model) Init() tea.Cmd {
@@ -123,9 +124,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
-	keyMsg, isKey := msg.(tea.KeyPressMsg)
+	keyMsg, isKeyMsg := msg.(tea.KeyPressMsg)
 	hasSessions := m.sessions.HasSessions()
-	if isKey && m.appState.EmbeddedTerminalEnabled && hasSessions && keyMsg.Keystroke() == sessionHostListKey {
+	if isKeyMsg &&
+		hasSessions &&
+		m.appState.EmbeddedTerminalEnabled &&
+		keyMsg.Keystroke() == m.keybindings.SessionToggleSidebar {
 		if m.layout == layoutSplit {
 			return m, m.closeSplit()
 		}

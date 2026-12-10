@@ -14,6 +14,7 @@ import (
 
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/ui/component/session"
+	"github.com/grafviktor/goto/internal/ui/keybindings"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -21,12 +22,6 @@ type iLogger interface {
 	Debug(format string, args ...any)
 	Info(format string, args ...any)
 }
-
-// Keys which switch the selected session. The selection wraps around at both ends.
-const (
-	nextSessionKey     = "ctrl+pgdown"
-	previousSessionKey = "ctrl+pgup"
-)
 
 const (
 	// defaultNotificationAreaText is shown on the right side of the status line when there is no notice.
@@ -49,16 +44,18 @@ type Model struct {
 	width    int
 	height   int
 	// notice is shown on the right side of the status line. It is shared by all sessions.
-	notice string
-	styles styles
-	logger iLogger
+	notice      string
+	keybindings *keybindings.Keybindings
+	styles      styles
+	logger      iLogger
 }
 
 func New(log iLogger) *Model {
 	return &Model{
-		logger: log,
-		styles: defaultStyles(),
-		notice: defaultNotificationAreaText,
+		logger:      log,
+		styles:      defaultStyles(),
+		notice:      defaultNotificationAreaText,
+		keybindings: keybindings.Get(),
 	}
 }
 
@@ -137,7 +134,7 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyMsg) tea.Cmd {
 	// The switch keys belong to the manager. Never write them to the remote terminal.
 	if keyPress, isPress := msg.(tea.KeyPressMsg); isPress {
 		switch keyPress.Keystroke() {
-		case nextSessionKey:
+		case m.keybindings.SessionNextTab:
 			// Move forward by one. After the last session, focus the first one.
 			nextIndex := m.selected + 1
 			if nextIndex == len(m.sessions) {
@@ -145,7 +142,7 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyMsg) tea.Cmd {
 			}
 			m.selectSession(nextIndex)
 			return nil
-		case previousSessionKey:
+		case m.keybindings.SessionPreviousTab:
 			// Move back by one. Before the first session, focus the last one.
 			previousIndex := m.selected - 1
 			if previousIndex < 0 {

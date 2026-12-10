@@ -15,6 +15,7 @@ import (
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/component/session"
+	"github.com/grafviktor/goto/internal/ui/keybindings"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -670,6 +671,55 @@ func TestModel_Update_SwitchSessionWithKeys(t *testing.T) {
 
 	manager.Update(ctrlPgUp)
 	require.Same(t, second, manager.Selected())
+}
+
+// In this test we check that custom session_next_tab and session_previous_tab keybindings
+// switch sessions with wrap-around, and that overridden defaults (ctrl+pgdown/ctrl+pgup)
+// are not intercepted by the manager.
+// User steps:
+// 1) the user configures session_next_tab to ctrl+n and session_previous_tab to ctrl+p, and opens three sessions (third is selected);
+// 2) presses ctrl+pgdown and ctrl+pgup (old defaults);
+// 3) presses ctrl+n;
+// 4) presses ctrl+n again;
+// 5) presses ctrl+p;
+// 6) presses ctrl+p again.
+// Expected: 2) selection remains third; 3) first (wrap-around); 4) second; 5) first; 6) third (wrap-around).
+func TestModel_Update_SwitchSessionWithKeys_CustomKeybindings(t *testing.T) {
+	custom := keybindings.Default()
+	custom.SessionNextTab = "ctrl+n"
+	custom.SessionPreviousTab = "ctrl+p"
+	keybindings.Set(custom)
+	t.Cleanup(func() {
+		keybindings.Set(keybindings.Default())
+	})
+
+	manager := New(&mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	first := addSession(t, manager, "first", "status")
+	second := addSession(t, manager, "second", "status")
+	third := addSession(t, manager, "third", "status")
+	require.Same(t, third, manager.Selected())
+
+	ctrlN := tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl}
+	ctrlP := tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl}
+
+	manager.Update(ctrlPgDown)
+	require.Same(t, third, manager.Selected())
+
+	manager.Update(ctrlPgUp)
+	require.Same(t, third, manager.Selected())
+
+	manager.Update(ctrlN)
+	require.Same(t, first, manager.Selected())
+
+	manager.Update(ctrlN)
+	require.Same(t, second, manager.Selected())
+
+	manager.Update(ctrlP)
+	require.Same(t, first, manager.Selected())
+
+	manager.Update(ctrlP)
+	require.Same(t, third, manager.Selected())
 }
 
 // In this test we check that the tab bar highlight follows the selection.

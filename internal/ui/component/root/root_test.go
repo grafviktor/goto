@@ -25,6 +25,7 @@ import (
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/component/session"
+	"github.com/grafviktor/goto/internal/ui/keybindings"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -808,6 +809,39 @@ func TestModel_Update_ToggleSplit(t *testing.T) {
 	require.Equal(t, layoutSession, model.layout)
 	require.Nil(t, model.splitView)
 	require.True(t, model.sessions.HasSessions())
+}
+
+// In this test we check that a custom session_toggle_sidebar keybinding toggles the sidebar,
+// and that the overridden default (ctrl+b) is no longer intercepted by the root model.
+// User steps:
+// 1) the user configures session_toggle_sidebar to ctrl+g and opens a session;
+// 2) presses ctrl+b (old default);
+// 3) presses ctrl+g (custom key);
+// 4) presses ctrl+g again.
+// Expected: 2) layout stays layoutSession (ctrl+b is forwarded to the session);
+// 3) layout changes to layoutSplit; 4) layout returns to layoutSession.
+func TestModel_Update_ToggleSplit_CustomKeybinding(t *testing.T) {
+	custom := keybindings.Default()
+	custom.SessionToggleSidebar = "ctrl+g"
+	keybindings.Set(custom)
+	t.Cleanup(func() {
+		keybindings.Set(keybindings.Default())
+	})
+
+	model := newMockModelWithSession(t)
+	ctrlG := tea.KeyPressMsg{Code: 'g', Mod: tea.ModCtrl}
+
+	model.Update(ctrlB)
+	require.Equal(t, layoutSession, model.layout)
+	require.Nil(t, model.splitView)
+
+	model.Update(ctrlG)
+	require.Equal(t, layoutSplit, model.layout)
+	require.NotNil(t, model.splitView)
+
+	model.Update(ctrlG)
+	require.Equal(t, layoutSession, model.layout)
+	require.Nil(t, model.splitView)
 }
 
 // In this test we check that ctrl+b does not open the split layout when there is no session
