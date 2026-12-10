@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -77,4 +78,5 @@ func Test_startUI(t *testing.T) {
 
 	err := startUI(&st)
 	require.ErrorContains(t, err, "context canceled")
+	require.FileExists(t, filepath.Join(st.AppHome, "keybindings.yaml"))
 }

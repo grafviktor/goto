@@ -7,6 +7,7 @@ import (
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
 	"github.com/grafviktor/goto/internal/ui"
+	"github.com/grafviktor/goto/internal/ui/keybindings"
 	"github.com/grafviktor/goto/internal/ui/theme"
 	"github.com/grafviktor/goto/internal/version"
 )
@@ -46,6 +47,11 @@ func startUI(st *state.State) error {
 	err = theme.Load(st.AppHome, st.Theme, st.Logger)
 	if err != nil {
 		st.Logger.Error("[APP] Cannot load theme %q: %v. Fall back to default theme", st.Theme, err)
+	}
+
+	err = keybindings.Load(st.AppHome, st.Logger)
+	if err != nil {
+		st.Logger.Error("[APP] Cannot load keybindings: %v. Fall back to default keybindings", err)
 	}
 
 	// Run user interface and block
