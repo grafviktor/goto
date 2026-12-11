@@ -251,6 +251,25 @@ func TestModel_View_SessionTopRow(t *testing.T) {
 	require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar")
 }
 
+// In this test we check that the root view renders custom keybinding hints in the session status bar:
+// The user configures custom session keybindings and connects to a host in an embedded session.
+// Expected: the status bar displays the configured sidebar and tab-switching keybindings.
+func TestModel_View_SessionStatusBar_CustomKeybindings(t *testing.T) {
+	custom := &keybindings.Keybindings{
+		SessionToggleSidebar: "ctrl+g",
+		SessionPreviousTab:   "alt+left",
+		SessionNextTab:       "alt+right",
+	}
+	keybindings.Set(custom)
+	t.Cleanup(func() {
+		keybindings.Set(keybindings.Default())
+	})
+
+	model := newMockModelWithSession(t)
+	lines := strings.Split(model.View().Content, "\n")
+	require.Contains(t, lines[len(lines)-1], "ctrl+g sidebar • alt+left/alt+right tabs")
+}
+
 // In this test we check that connecting to another host adds its title to the top row.
 // User steps: 1) the user connects to the first host; 2) the user connects to the second host.
 // Expected: the top row shows both titles in the start order.

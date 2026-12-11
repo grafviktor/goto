@@ -24,11 +24,14 @@ type iLogger interface {
 }
 
 const (
-	// defaultNotificationAreaText is shown on the right side of the status line when there is no notice.
-	defaultNotificationAreaText = "ctrl+b sidebar • ctrl+pgup/pgdown tabs"
 	// noticeDisplayTime is how long a notice replaces the default text.
 	noticeDisplayTime = 2 * time.Second
 )
+
+// defaultNotificationAreaText builds the status line hint shown when there is no active notice.
+func defaultNotificationAreaText(kb *keybindings.Keybindings) string {
+	return fmt.Sprintf("%s sidebar • %s/%s tabs", kb.SessionToggleSidebar, kb.SessionPreviousTab, kb.SessionNextTab)
+}
 
 // clearNoticeMsg tells that the time of a notice is over.
 type clearNoticeMsg struct{}
@@ -44,18 +47,22 @@ type Model struct {
 	width    int
 	height   int
 	// notice is shown on the right side of the status line. It is shared by all sessions.
-	notice      string
-	keybindings *keybindings.Keybindings
-	styles      styles
-	logger      iLogger
+	notice        string
+	defaultNotice string
+	keybindings   *keybindings.Keybindings
+	styles        styles
+	logger        iLogger
 }
 
 func New(log iLogger) *Model {
+	kb := keybindings.Get()
+	defaultNotice := defaultNotificationAreaText(kb)
 	return &Model{
-		logger:      log,
-		styles:      defaultStyles(),
-		notice:      defaultNotificationAreaText,
-		keybindings: keybindings.Get(),
+		logger:        log,
+		styles:        defaultStyles(),
+		notice:        defaultNotice,
+		defaultNotice: defaultNotice,
+		keybindings:   kb,
 	}
 }
 
@@ -80,7 +87,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case termview.TextSelectedMsg:
 		return m, m.handleTextSelected(msg)
 	case clearNoticeMsg:
-		m.notice = defaultNotificationAreaText
+		m.notice = m.defaultNotice
 		return m, nil
 	case tea.MouseMsg:
 		return m, m.handleMouseMsg(msg)

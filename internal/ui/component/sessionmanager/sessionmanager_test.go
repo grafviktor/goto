@@ -210,8 +210,39 @@ func TestModel_Update_WindowSizeMsg_TopRowHeight(t *testing.T) {
 
 		lines := strings.Split(manager.View().Content, "\n")
 		require.Len(t, lines, height)
-		require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar • ctrl+pgup/pgdown tabs")
+		require.Contains(t, lines[len(lines)-1], "ctrl+b sidebar • ctrl+pgup/ctrl+pgdown tabs")
 	}
+}
+
+// In this test we check that the status bar displays configured keybindings instead of hardcoded defaults,
+// and restores the configured hints after a temporary notice clears.
+// User steps:
+// 1) the user configures custom sidebar and tab-switching keybindings and opens a session;
+// 2) views the status bar;
+// 3) a temporary notice clears.
+// Expected: 2) and 3) the status bar shows the custom keybinding labels and not the old defaults.
+func TestModel_View_CustomKeybindingHints(t *testing.T) {
+	custom := &keybindings.Keybindings{
+		SessionToggleSidebar: "ctrl+g",
+		SessionPreviousTab:   "ctrl+p",
+		SessionNextTab:       "ctrl+n",
+	}
+	keybindings.Set(custom)
+	t.Cleanup(func() {
+		keybindings.Set(keybindings.Default())
+	})
+
+	manager := newManagerWithSession(t)
+	manager.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	lines := strings.Split(manager.View().Content, "\n")
+	require.Contains(t, lines[len(lines)-1], "ctrl+g sidebar • ctrl+p/ctrl+n tabs")
+	require.NotContains(t, lines[len(lines)-1], "ctrl+b")
+
+	manager.notice = "temporary notice"
+	manager.Update(clearNoticeMsg{})
+	lines = strings.Split(manager.View().Content, "\n")
+	require.Contains(t, lines[len(lines)-1], "ctrl+g sidebar • ctrl+p/ctrl+n tabs")
 }
 
 // In this test we check that the cursor is moved down by the height of the top row.
@@ -1070,7 +1101,7 @@ func TestModel_View_StatusLine(t *testing.T) {
 		lines := strings.Split(manager.View().Content, "\n")
 		require.Len(t, lines, 24)
 		require.Contains(t, lines[23], expected)
-		require.Contains(t, lines[23], defaultNotificationAreaText)
+		require.Contains(t, lines[23], manager.defaultNotice)
 		require.NotContains(t, manager.View().Content, notExpected)
 		require.Contains(t, lines[22], "─")
 	}
@@ -1171,7 +1202,7 @@ func selectText(manager *Model, s *session.Model, text string) tea.Cmd {
 // "3 line(s) copied to clipboard" instead of the hint; 3) the hint is shown again.
 func TestModel_Update_TextSelected(t *testing.T) {
 	manager := newManagerWithSession(t)
-	require.Contains(t, statusLineOf(manager), defaultNotificationAreaText)
+	require.Contains(t, statusLineOf(manager), manager.defaultNotice)
 
 	cmd := selectText(manager, manager.Selected(), "one\ntwo\nthree")
 
@@ -1183,13 +1214,13 @@ func TestModel_Update_TextSelected(t *testing.T) {
 	require.Equal(t, "setClipboardMsg", reflect.TypeOf(batch[0]()).Name())
 	status := statusLineOf(manager)
 	require.Contains(t, status, "3 line(s) copied to clipboard")
-	require.NotContains(t, status, defaultNotificationAreaText)
+	require.NotContains(t, status, manager.defaultNotice)
 	require.Contains(t, status, "mock status")
 
 	manager.Update(clearNoticeMsg{})
 
 	status = statusLineOf(manager)
-	require.Contains(t, status, defaultNotificationAreaText)
+	require.Contains(t, status, manager.defaultNotice)
 	require.NotContains(t, status, "copied to clipboard")
 }
 
@@ -1203,7 +1234,7 @@ func TestModel_Update_TextSelected_UnknownSession(t *testing.T) {
 	_, cmd := manager.Update(termview.TextSelectedMsg{ID: unknownID, Text: "text"})
 
 	require.Nil(t, cmd)
-	require.Contains(t, statusLineOf(manager), defaultNotificationAreaText)
+	require.Contains(t, statusLineOf(manager), manager.defaultNotice)
 }
 
 // In this test we check that switching to another session does not remove the notice before the timer.
@@ -1234,6 +1265,6 @@ func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
 	manager.Update(clearNoticeMsg{})
 
 	status = statusLineOf(manager)
-	require.Contains(t, status, defaultNotificationAreaText)
+	require.Contains(t, status, manager.defaultNotice)
 	require.NotContains(t, status, "copied to clipboard")
 }
