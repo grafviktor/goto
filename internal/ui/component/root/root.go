@@ -447,10 +447,14 @@ func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunPro
 	return cmd
 }
 
-func (m *Model) formatSessionStatus(group, host, alias string, pid int) string {
+func (m *Model) formatSessionStatus(group, host, title string, pid int) string {
 	var sb strings.Builder
 	if !utils.StringEmpty(&group) {
 		fmt.Fprintf(&sb, "Group: %s • ", group)
+	}
+
+	if title != host {
+		fmt.Fprintf(&sb, "Title: %s • ", title)
 	}
 
 	fmt.Fprintf(&sb, "Host: %s • PID: %d", host, pid)
