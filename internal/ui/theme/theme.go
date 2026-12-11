@@ -150,14 +150,15 @@ func (t *Theme) listDelegateStyles() list.DefaultItemStyles {
 
 func (t *Theme) listHelpStyles() help.Styles {
 	s := help.Styles{}
+	color := t.Colors.BackgroundColorTitle.toLipgloss()
 
-	s.ShortKey = s.ShortKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.ShortDesc = s.ShortKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.ShortSeparator = s.ShortKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
+	s.ShortKey = s.ShortKey.Foreground(color)
+	s.ShortDesc = s.ShortKey.Foreground(color)
+	s.ShortSeparator = s.ShortKey.Foreground(color)
 
-	s.FullKey = s.FullKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.FullDesc = s.FullKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.FullSeparator = s.FullKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
+	s.FullKey = s.FullKey.Foreground(color)
+	s.FullDesc = s.FullKey.Foreground(color)
+	s.FullSeparator = s.FullKey.Foreground(color)
 
 	return s
 }
