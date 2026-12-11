@@ -21,7 +21,7 @@ import (
 	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
-	"github.com/grafviktor/goto/internal/ui/component/helpfit"
+	uiutils "github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/component/input"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
@@ -661,7 +661,7 @@ func (m *EditModel) helpView() string {
 	if m.width > 0 {
 		// Keep the shortcuts on a single row within the component width, hide those which do not fit.
 		// See also the same logic in the host list and the group list components.
-		helpfit.Fit(&m.help, m.keyMap, max(m.width-style.GetHorizontalFrameSize(), 1))
+		uiutils.FixHelpModelWidth(&m.help, m.keyMap, max(m.width-style.GetHorizontalFrameSize(), 1))
 		style = style.Width(m.width).MaxWidth(m.width)
 	}
 

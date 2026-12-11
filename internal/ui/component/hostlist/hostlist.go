@@ -20,7 +20,7 @@ import (
 	hostModel "github.com/grafviktor/goto/internal/model/host"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
-	"github.com/grafviktor/goto/internal/ui/component/helpfit"
+	uiutils "github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -420,7 +420,11 @@ func (m *Model) View() tea.View {
 	// Keep the shortcut row inside the list. See limitHelpWidth.
 	m.limitHelpWidth()
 	m.fitTitleWidth()
-	return tea.NewView(m.styles.componentMargins.Render(m.Model.View()))
+	view := m.Model.View()
+	if m.FilterState() != list.Filtering {
+		view = uiutils.FixListTitleStyleBug(view, m.styles.list.Title)
+	}
+	return tea.NewView(m.styles.componentMargins.Render(view))
 }
 
 // fitTitleWidth stretches the title bar across the full list width to match the session manager.
@@ -450,7 +454,7 @@ func (m *Model) limitHelpWidth() {
 	}
 
 	inner := max(width-m.Styles.HelpStyle.GetHorizontalFrameSize(), 1)
-	helpfit.Fit(&m.Help, m.Model, inner)
+	uiutils.FixHelpModelWidth(&m.Help, m.Model, inner)
 	m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
 }
 
