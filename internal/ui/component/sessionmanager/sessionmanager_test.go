@@ -1146,12 +1146,12 @@ func TestModel_View_StatusLine_LongText(t *testing.T) {
 	lines := strings.Split(manager.View().Content, "\n")
 	require.Len(t, lines, 24)
 	require.Contains(t, lines[23], "Group:")
-	require.True(t, strings.HasSuffix(strings.TrimSpace(statusLineOf(manager)), "…"))
+	require.True(t, strings.HasSuffix(strings.TrimSpace(statusLineOf(manager)), " …"))
 
 	manager.Update(tea.WindowSizeMsg{Width: 30, Height: 24})
 	statusLine := statusLineOf(manager)
 	require.Equal(t, 30, lipgloss.Width(statusLine))
-	require.True(t, strings.HasSuffix(strings.TrimSpace(statusLine), "…"))
+	require.True(t, strings.HasSuffix(strings.TrimSpace(statusLine), " …"))
 }
 
 // In this test we check that mouse events on the status line do not reach the session.

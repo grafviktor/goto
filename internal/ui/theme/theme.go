@@ -152,6 +152,8 @@ func (t *Theme) listHelpStyles() help.Styles {
 	s := help.Styles{}
 	color := t.Colors.BackgroundColorTitle.toLipgloss()
 
+	s.Ellipsis = s.Ellipsis.Foreground(color)
+
 	s.ShortKey = s.ShortKey.Foreground(color)
 	s.ShortDesc = s.ShortKey.Foreground(color)
 	s.ShortSeparator = s.ShortKey.Foreground(color)

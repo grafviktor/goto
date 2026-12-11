@@ -288,7 +288,7 @@ func (m *Model) statusLineView() string {
 	gap := strings.Repeat(" ", gapSize)
 	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, m.notice)
 	if availableWidth > 0 && lipgloss.Width(status) > availableWidth {
-		status = ansi.Truncate(status, availableWidth, ellipsis)
+		status = ansi.Truncate(status, availableWidth, " "+ellipsis)
 	}
 
 	return m.styles.footer.Render(status)
