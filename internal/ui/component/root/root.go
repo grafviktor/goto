@@ -105,6 +105,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.dispatchProcessSSHLoadConfig(msg)
 	case message.RunProcessSSHCopyID:
 		m.logger.Debug("[UI] Copy SSH config to host id: %d, title: %q", msg.Host.ID, msg.Host.Title)
+
+		if m.appState.EmbeddedTerminalEnabled {
+			m.logger.Debug("[EXEC] Use embedded terminal for SSH copy ID")
+			return m, m.dispatchProcessSSHCopyIDWithEmbeddedTerminal(msg)
+		}
+
+		m.logger.Debug("[EXEC] Use OS terminal for SSH copy ID")
 		return m, m.dispatchProcessSSHCopyID(msg)
 	case message.RunProcessSuccess:
 		m.logger.Debug("[UI] Handle process success message. Process: %v", msg.ProcessType)
@@ -211,12 +218,17 @@ func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 	if msg.ProcessType == constant.ProcessTypeSSHCopyID {
 		m.logger.Debug("[EXEC] Host SSH key copied. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
 
+		sessionEndCmd := m.handleSessionEnd()
+		if m.appState.EmbeddedTerminalEnabled {
+			return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessComplete{}))
+		}
+
 		content := msg.StdOut
 		if strings.Contains(msg.StdErr, "ERROR") || strings.Contains(msg.StdErr, "WARNING") {
 			content = msg.StdErr
 		}
 
-		return message.TeaCmd(message.ProcessCompleteWithOutput{Content: content})
+		return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessCompleteWithOutput{Content: content}))
 	}
 
 	if msg.ProcessType == constant.ProcessTypeSSHConnect {
@@ -242,7 +254,7 @@ func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd 
 	m.logger.Debug("[EXEC] External process error. %v", errMsg)
 
 	var sessionEndCmd tea.Cmd
-	if msg.ProcessType == constant.ProcessTypeSSHConnect {
+	if msg.ProcessType == constant.ProcessTypeSSHConnect || msg.ProcessType == constant.ProcessTypeSSHCopyID {
 		sessionEndCmd = m.handleSessionEnd()
 	}
 
@@ -419,22 +431,50 @@ func (m *Model) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cm
 	return m.dispatchProcess(constant.ProcessTypeSSHCopyID, process, false, false)
 }
 
+func (m *Model) dispatchProcessSSHCopyIDWithEmbeddedTerminal(msg message.RunProcessSSHCopyID) tea.Cmd {
+	identityFile, hostname := msg.Host.SSHHostConfig.IdentityFile, msg.Host.SSHHostConfig.Hostname
+	m.logger.Debug("[EXEC] Copy ssh-key '%s.pub' to host %q", identityFile, hostname)
+	rawCommand := msg.Host.CmdSSHCopyID()
+
+	return m.dispatchProcessWithEmbeddedTerminal(
+		constant.ProcessTypeSSHCopyID,
+		msg.Host.Group,
+		hostname,
+		msg.Host.Title,
+		rawCommand,
+	)
+}
+
 func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
-	process := utils.BuildProcess(msg.Host.CmdSSHConnect())
+	rawCommand := msg.Host.CmdSSHConnect()
+
+	return m.dispatchProcessWithEmbeddedTerminal(
+		constant.ProcessTypeSSHConnect,
+		msg.Host.Group,
+		msg.Host.SSHHostConfig.Hostname,
+		msg.Host.Title,
+		rawCommand,
+	)
+}
+
+func (m *Model) dispatchProcessWithEmbeddedTerminal(
+	processType constant.ProcessType,
+	group, hostname, title, rawCommand string,
+) tea.Cmd {
+	process := utils.BuildProcess(rawCommand)
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 	commandAndArgs := append([]string{process.Path}, process.Args[1:]...)
 
-	title := msg.Host.Title
 	previousSelected := m.sessions.Selected()
 	// The status text needs the process ID, which is known only after the session starts, so it's set below.
-	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, constant.ProcessTypeSSHConnect, title, commandAndArgs...)
+	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, processType, title, commandAndArgs...)
 	selected := m.sessions.Selected()
 	if selected == previousSelected {
 		// The session was not started. Leave the running sessions and the layout as they are.
 		return cmd
 	}
 
-	statusText := m.formatSessionStatus(msg.Host.Group, msg.Host.SSHHostConfig.Hostname, msg.Host.Title, selected.PID())
+	statusText := m.formatSessionStatus(group, hostname, title, selected.PID())
 	selected.SetStatus(statusText)
 
 	if m.layout == layoutSplit {

@@ -389,6 +389,134 @@ func TestModel_Update_RunProcessSSHCopyID(t *testing.T) {
 	require.Equal(t, "execMsg", reflect.TypeOf(cmd()).Name())
 }
 
+// In this test we check that Copy SSH ID with the embedded terminal enabled opens a full-screen
+// session from the sidebar and sets the status line with the host and process ID.
+// Scenario: embedded terminal is enabled, the sidebar is shown, and RunProcessSSHCopyID is sent.
+// Expected: a session is created, layout switches to layoutSession, and the status includes the host and PID.
+func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSidebar(t *testing.T) {
+	appState := MockAppState()
+	appState.EmbeddedTerminalEnabled = true
+	model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+	t.Cleanup(model.closeSession)
+
+	host := hostModel.Host{
+		Title:         "My Server",
+		SSHHostConfig: &sshconfig.Config{IdentityFile: "/tmp/id_rsa", Hostname: "localhost"},
+	}
+
+	_, cmd := model.Update(message.RunProcessSSHCopyID{Host: host})
+
+	require.NotNil(t, cmd)
+	require.True(t, model.sessions.HasSessions())
+	require.Equal(t, layoutSession, model.layout)
+	selected := model.sessions.Selected()
+	require.NotNil(t, selected)
+	require.Positive(t, selected.PID())
+	require.Equal(t, fmt.Sprintf("Title: My Server • Host: localhost • PID: %d", selected.PID()), selected.Status())
+}
+
+// In this test we check that Copy SSH ID from split view closes split view, focuses the new
+// session in full screen, and keeps existing sessions running in the background.
+// User steps:
+// 1) open an SSH session;
+// 2) press ctrl+b to open split view;
+// 3) trigger Copy SSH ID for a host.
+// Expected: split view closes to layoutSession, a new session is selected, and the first session stays open.
+func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSplit(t *testing.T) {
+	model := newMockModelWithSession(t)
+	firstSession := model.sessions.Selected()
+	model.Update(ctrlB)
+	require.Equal(t, layoutSplit, model.layout)
+
+	host := hostModel.Host{
+		Title:         "Copy Target",
+		SSHHostConfig: &sshconfig.Config{IdentityFile: "/tmp/id_rsa", Hostname: "localhost"},
+	}
+	model.Update(message.RunProcessSSHCopyID{Host: host})
+
+	require.Equal(t, layoutSession, model.layout)
+	require.Nil(t, model.splitView)
+	require.NotEqual(t, firstSession, model.sessions.Selected())
+	require.False(t, firstSession.Closed())
+}
+
+// In this test we check that when a Copy SSH ID session cannot start, an error is reported with
+// ProcessTypeSSHCopyID, existing sessions stay running, and the current layout does not change.
+// Scenario: split view is open with a running session, and starting Copy SSH ID fails with a missing binary.
+// Expected: RunProcessErrorOccurred with ProcessTypeSSHCopyID is returned, the existing session remains
+// selected and running, and the layout stays layoutSplit.
+func TestModel_dispatchProcessWithEmbeddedTerminal_CopyIDStartError(t *testing.T) {
+	model := newMockModelWithSession(t)
+	firstSession := model.sessions.Selected()
+	model.Update(ctrlB)
+	require.Equal(t, layoutSplit, model.layout)
+
+	cmd := model.dispatchProcessWithEmbeddedTerminal(
+		constant.ProcessTypeSSHCopyID,
+		"",
+		"localhost",
+		"Copy Target",
+		"no_such_binary",
+	)
+
+	require.NotNil(t, cmd)
+	errMsg, ok := cmd().(message.RunProcessErrorOccurred)
+	require.True(t, ok)
+	require.Equal(t, constant.ProcessTypeSSHCopyID, errMsg.ProcessType)
+	require.Equal(t, layoutSplit, model.layout)
+	require.Equal(t, firstSession, model.sessions.Selected())
+	require.False(t, firstSession.Closed())
+}
+
+// In this test we check that when a Copy SSH ID session is the only session and exits,
+// the layout returns to layoutSidebar instead of staying stuck in layoutSession with no sessions.
+// Scenario: start a Copy SSH ID session with the embedded terminal enabled, then deliver termview.ClosedMsg
+// (for both exit code 0 and non-zero exit code) and process the resulting outcome message.
+// Expected: no sessions remain and the layout returns to layoutSidebar.
+func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar(t *testing.T) {
+	tests := []struct {
+		name      string
+		closedMsg termview.ClosedMsg
+	}{
+		{
+			name:      "Copy SSH ID exits with success",
+			closedMsg: termview.ClosedMsg{ProcessExitCode: 0},
+		},
+		{
+			name:      "Copy SSH ID exits with error",
+			closedMsg: termview.ClosedMsg{ProcessExitCode: 1},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			appState := MockAppState()
+			appState.EmbeddedTerminalEnabled = true
+			model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+			t.Cleanup(model.closeSession)
+
+			host := hostModel.Host{
+				Title:         "Copy Target",
+				SSHHostConfig: &sshconfig.Config{IdentityFile: "/tmp/id_rsa", Hostname: "localhost"},
+			}
+			model.Update(message.RunProcessSSHCopyID{Host: host})
+			require.Equal(t, layoutSession, model.layout)
+
+			closedMsg := tt.closedMsg
+			closedMsg.ID = model.sessions.Selected().ID()
+			_, cmd := model.Update(closedMsg)
+			var msgs []tea.Msg
+			testutils.CmdToMessage(cmd, &msgs)
+			for _, msg := range msgs {
+				model.Update(msg)
+			}
+
+			require.False(t, model.sessions.HasSessions())
+			require.Equal(t, layoutSidebar, model.layout)
+		})
+	}
+}
+
 // In this test we check that a foreground process is wrapped into tea.execMsg.
 func TestModel_dispatchProcess_Foreground(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
