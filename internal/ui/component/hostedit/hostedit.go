@@ -648,7 +648,12 @@ func (m *EditModel) inputsView() string {
 }
 
 func (m *EditModel) headerView() string {
-	return m.styles.title.Render(m.title)
+	style := m.styles.title
+	if m.width > 0 {
+		style = style.Width(m.width).MaxWidth(m.width).MaxHeight(1)
+	}
+
+	return style.Render(m.title)
 }
 
 func (m *EditModel) helpView() string {

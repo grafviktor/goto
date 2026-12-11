@@ -146,7 +146,25 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) View() tea.View {
 	// Keep the shortcut row on a single line. See limitHelpWidth.
 	m.limitHelpWidth()
+	m.fitTitleWidth()
 	return tea.NewView(m.styles.componentMargins.Render(m.Model.View()))
+}
+
+// fitTitleWidth stretches the title bar across the full list width to match the session manager.
+func (m *Model) fitTitleWidth() {
+	width := m.Width()
+	if width < 1 {
+		return
+	}
+
+	style := m.styles.list.TitleBar
+	if m.FilterState() != list.Filtering {
+		style = style.
+			Background(m.styles.list.Title.GetBackground()).
+			Width(width).
+			MaxWidth(width)
+	}
+	m.Styles.TitleBar = style
 }
 
 // limitHelpWidth makes the help component truncate shortcuts from the right-hand

@@ -89,7 +89,7 @@ func (t *Theme) computeStyles() {
 
 func (t *Theme) listStyles() list.Styles {
 	s := list.DefaultStyles(true)
-	s.TitleBar = lipgloss.NewStyle().Padding(0, 0, 1, 2)
+	s.TitleBar = lipgloss.NewStyle().Margin(0, 0, 1, 0)
 	s.Title = lipgloss.NewStyle().
 		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 		Foreground(t.Colors.TextColorTitle.toLipgloss()).
@@ -262,8 +262,7 @@ func (t *Theme) editFormStyles() EditForm {
 	s.Title = lipgloss.NewStyle().
 		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 		Foreground(t.Colors.TextColorTitle.toLipgloss()).
-		Padding(0, 1).
-		Margin(0, 0, 0, 2)
+		Padding(0, 1)
 	s.TextReadonly = lipgloss.NewStyle().
 		Foreground(t.Colors.TextColorReadonly.toLipgloss())
 	return s
