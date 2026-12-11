@@ -572,7 +572,7 @@ func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	require.Equal(t, 24, lipgloss.Height(content))
 	require.Equal(t, 40, lipgloss.Width(topRow))
 	require.Equal(t, 1, lipgloss.Height(topRow))
-	require.Equal(t, 3, strings.Count(topRow, titleEllipsis))
+	require.Equal(t, 3, strings.Count(topRow, ellipsis))
 	require.Contains(t, topRow, "alpha-")
 	require.Contains(t, topRow, "beta-")
 	require.Contains(t, topRow, "gamma-")
@@ -591,7 +591,7 @@ func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 
 	require.Contains(t, topRow, "alpha")
 	require.Contains(t, topRow, "beta")
-	require.NotContains(t, topRow, titleEllipsis)
+	require.NotContains(t, topRow, ellipsis)
 }
 
 // In this test we check that many sessions do not break the layout.
@@ -1132,9 +1132,10 @@ func TestModel_View_StatusLine_Heights(t *testing.T) {
 	}
 }
 
-// In this test we check that a long status text does not wrap and does not change the height of the screen.
-// Scenario: add a session with a status text which is wider than the window.
-// Expected: the view height equals the window height, the status text is on the last line.
+// In this test we check that a long status text does not wrap, is truncated with "…",
+// and does not change the height of the screen, including when the window width is decreased.
+// Scenario: add a session with a status text which is wider than the window, then shrink the window.
+// Expected: the view height equals the window height, and the status line ends with "…" without exceeding the window width.
 func TestModel_View_StatusLine_LongText(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1145,6 +1146,12 @@ func TestModel_View_StatusLine_LongText(t *testing.T) {
 	lines := strings.Split(manager.View().Content, "\n")
 	require.Len(t, lines, 24)
 	require.Contains(t, lines[23], "Group:")
+	require.True(t, strings.HasSuffix(strings.TrimSpace(statusLineOf(manager)), "…"))
+
+	manager.Update(tea.WindowSizeMsg{Width: 30, Height: 24})
+	statusLine := statusLineOf(manager)
+	require.Equal(t, 30, lipgloss.Width(statusLine))
+	require.True(t, strings.HasSuffix(strings.TrimSpace(statusLine), "…"))
 }
 
 // In this test we check that mouse events on the status line do not reach the session.

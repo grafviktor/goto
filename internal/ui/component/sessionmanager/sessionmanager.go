@@ -36,8 +36,8 @@ func defaultNotificationAreaText(kb *keybindings.Keybindings) string {
 // clearNoticeMsg tells that the time of a notice is over.
 type clearNoticeMsg struct{}
 
-// titleEllipsis marks a title which was shortened.
-const titleEllipsis = "…"
+// ellipsis marks text which was shortened.
+const ellipsis = "…"
 
 // Model keeps the list of embedded SSH sessions in the order in which they were started.
 // Only the selected session is focused and receives the input.
@@ -247,7 +247,7 @@ func (m *Model) tabViews() []string {
 		if i == m.selected {
 			style = m.styles.selectedTitle
 		}
-		title := ansi.Truncate(session.Title(), maxTitleWidth, titleEllipsis)
+		title := ansi.Truncate(session.Title(), maxTitleWidth, ellipsis)
 		tabs = append(tabs, style.Render(title))
 	}
 
@@ -288,7 +288,7 @@ func (m *Model) statusLineView() string {
 	gap := strings.Repeat(" ", gapSize)
 	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, m.notice)
 	if availableWidth > 0 && lipgloss.Width(status) > availableWidth {
-		status = ansi.Truncate(status, availableWidth, "")
+		status = ansi.Truncate(status, availableWidth, ellipsis)
 	}
 
 	return m.styles.footer.Render(status)
