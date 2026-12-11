@@ -63,7 +63,7 @@ func TestModel_AddSession(t *testing.T) {
 func addSession(t *testing.T, manager *Model, title, status string) *session.Model {
 	t.Helper()
 
-	manager.AddSession(80, 24, title, "sleep", "30")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, title, "sleep", "30")
 	selected := manager.Selected()
 	selected.SetStatus(status)
 
@@ -110,7 +110,7 @@ func TestModel_AddSession_SameHostTwice(t *testing.T) {
 func TestModel_AddSession_Error(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 
-	cmd := manager.AddSession(80, 24, "title", "no_such_binary", "test")
+	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "no_such_binary", "test")
 
 	require.False(t, manager.HasSessions())
 	require.NotNil(t, cmd)
@@ -119,6 +119,21 @@ func TestModel_AddSession_Error(t *testing.T) {
 	errorMsg, _ := msg.(message.RunProcessErrorOccurred)
 	require.Equal(t, constant.ProcessTypeSSHConnect, errorMsg.ProcessType)
 	require.NotEmpty(t, errorMsg.StdErr)
+}
+
+// In this test we check that a session which cannot be started reports the process type it was started with.
+// Scenario: add a session with ProcessTypeSSHCopyID and an executable which does not exist.
+// Expected: the returned error message has ProcessTypeSSHCopyID.
+func TestModel_AddSession_Error_ReportsProcessType(t *testing.T) {
+	manager := New(&mocklogger.Logger{})
+
+	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHCopyID, "title", "no_such_binary", "test")
+
+	require.False(t, manager.HasSessions())
+	require.NotNil(t, cmd)
+	errorMsg, ok := cmd().(message.RunProcessErrorOccurred)
+	require.True(t, ok)
+	require.Equal(t, constant.ProcessTypeSSHCopyID, errorMsg.ProcessType)
 }
 
 // In this test we check that non-input messages reach the session.
@@ -184,7 +199,7 @@ func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 10)
-	manager.AddSession(40, 24, longTitle, "sleep", "30")
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
 
 	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
 	topRow := strings.Split(manager.View().Content, "\n")[0]
@@ -268,7 +283,7 @@ func newManagerWithOutput(t *testing.T) *Model {
 
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	cmd := manager.AddSession(80, 24, "title", "sh", "-c", "printf 'AAA\\nBBB\\nCCC\\n'; sleep 30")
+	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sh", "-c", "printf 'AAA\\nBBB\\nCCC\\n'; sleep 30")
 
 	// Each command waits for the next chunk of the process output.
 	done := make(chan struct{})
@@ -341,7 +356,7 @@ func TestModel_AddSession_ErrorKeepsExistingSessions(t *testing.T) {
 	manager := newManagerWithSession(t)
 	existing := manager.Selected()
 
-	cmd := manager.AddSession(80, 24, "title", "no_such_binary", "test")
+	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "no_such_binary", "test")
 
 	require.NotNil(t, cmd)
 	_, isError := cmd().(message.RunProcessErrorOccurred)
@@ -399,9 +414,9 @@ func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(80, 24, "first", "cat")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "cat")
 	first := manager.Selected()
-	secondCmd := manager.AddSession(80, 24, "second", "cat")
+	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", "cat")
 	second := manager.Selected()
 
 	manager.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
@@ -437,8 +452,8 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	// The first session prints nothing, so a selection routed to it would be empty.
-	manager.AddSession(80, 24, "first", "sleep", "30")
-	secondCmd := manager.AddSession(80, 24, "second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "sleep", "30")
+	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 
 	cmd := dragMouse(manager, 0, 2, 1)
@@ -562,9 +577,9 @@ func topRowOf(manager *Model) string {
 func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(40, 24, "alpha-"+strings.Repeat("a", 40), "sleep", "30")
-	manager.AddSession(40, 24, "beta-"+strings.Repeat("b", 40), "sleep", "30")
-	manager.AddSession(40, 24, "gamma-"+strings.Repeat("c", 40), "sleep", "30")
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "alpha-"+strings.Repeat("a", 40), "sleep", "30")
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "beta-"+strings.Repeat("b", 40), "sleep", "30")
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "gamma-"+strings.Repeat("c", 40), "sleep", "30")
 
 	content := manager.View().Content
 	topRow := topRowOf(manager)
@@ -602,7 +617,7 @@ func TestModel_View_TopRow_ManySessions(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	for i := range 12 {
-		manager.AddSession(30, 24, "session number "+strings.Repeat("x", i), "sleep", "30")
+		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, "session number "+strings.Repeat("x", i), "sleep", "30")
 	}
 
 	require.Equal(t, 30, lipgloss.Width(topRowOf(manager)))
@@ -654,8 +669,8 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
-	manager.AddSession(30, 24, longTitle, "sleep", "30")
-	secondCmd := manager.AddSession(30, 24, longTitle, "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
+	secondCmd := manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 	sessionCursor := manager.Selected().View().Cursor
 	require.NotNil(t, sessionCursor)
@@ -778,10 +793,10 @@ func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, "first", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "sh", "-c", "printf 'AAA\\n'; sleep 30")
 	manager.Selected().SetStatus("status-first")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
-	secondCmd := manager.AddSession(80, 24, "second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	manager.Selected().SetStatus("status-second")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 	require.Contains(t, manager.View().Content, "BBB")
@@ -806,9 +821,9 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, "first", "cat")
+	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "cat")
 	first := manager.Selected()
-	manager.AddSession(80, 24, "second", "cat")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", "cat")
 	second := manager.Selected()
 
 	manager.Update(ctrlPgUp)
@@ -927,7 +942,7 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 	longTitle := strings.Repeat("a long title ", 5)
 	var sessions []*session.Model
 	for range 3 {
-		manager.AddSession(30, 24, longTitle, "sleep", "30")
+		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
 		sessions = append(sessions, manager.Selected())
 	}
 	// Each tab takes a third of the row: 10 columns.
@@ -952,7 +967,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 	t.Cleanup(manager.CloseAll)
 	var sessions []*session.Model
 	for range 12 {
-		manager.AddSession(80, 24, "title", "sleep", "30")
+		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sleep", "30")
 		sessions = append(sessions, manager.Selected())
 	}
 	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})
@@ -972,9 +987,9 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, "alpha", "sh", "-c", "printf 'AAA\\n'; sleep 30")
+	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "alpha", "sh", "-c", "printf 'AAA\\n'; sleep 30")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
-	secondCmd := manager.AddSession(80, 24, "beta", "sh", "-c", "printf 'BBB\\n'; sleep 30")
+	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "beta", "sh", "-c", "printf 'BBB\\n'; sleep 30")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 
 	cmd := dragMouse(manager, 1, 3, 0)
@@ -1047,7 +1062,7 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
-	shellCmd := manager.AddSession(80, 24, "shell", "sh")
+	shellCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "shell", "sh")
 	shell := manager.Selected()
 
 	for _, key := range []tea.KeyPressMsg{
@@ -1177,7 +1192,7 @@ func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	script := "i=0; while [ $i -lt 20 ]; do echo; i=$((i+1)); done; printf 'LAST'; sleep 30"
-	cmd := manager.AddSession(80, 24, "title", "sh", "-c", script)
+	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sh", "-c", script)
 	waitForText(t, manager.Selected(), cmd, "LAST")
 
 	selection := dragMouse(manager, 0, 3, 21)

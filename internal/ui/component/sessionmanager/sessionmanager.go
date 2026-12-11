@@ -306,17 +306,17 @@ func (m *Model) topRowHeight() int {
 
 // AddSession creates a session, adds it to the end of the list, selects and focuses it.
 // The sessions which are already in the list keep running in the background.
-func (m *Model) AddSession(width, height int, title string, commandAndArgs ...string) tea.Cmd {
+func (m *Model) AddSession(width, height int, processType constant.ProcessType, title string, commandAndArgs ...string) tea.Cmd {
 	m.width = width
 	m.height = height
 	topRowHeight := m.topRowHeight()
 	statusLineHeight := m.statusLineHeight()
 	height -= topRowHeight + statusLineHeight
-	newSession, err := session.New(width, height, m.logger, commandAndArgs...)
+	newSession, err := session.New(width, height, processType, m.logger, commandAndArgs...)
 	if err != nil {
 		m.logger.Info("[EXEC] Cannot open the embedded terminal: %v", err)
 		return message.TeaCmd(message.RunProcessErrorOccurred{
-			ProcessType: constant.ProcessTypeSSHConnect,
+			ProcessType: processType,
 			StdOut:      "",
 			StdErr:      err.Error(),
 		})

@@ -9,18 +9,19 @@ import (
 	"github.com/grafviktor/termview"
 	"github.com/stretchr/testify/require"
 
+	"github.com/grafviktor/goto/internal/constant"
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
 func TestNew(t *testing.T) {
-	_, err := New(80, 24, &mocklogger.Logger{}, "hostname")
+	_, err := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
 	require.NoError(t, err)
 }
 
 func TestNew_ExecutableNotFoundErr(t *testing.T) {
-	_, err := New(80, 24, &mocklogger.Logger{}, "no_such_binary", "test")
+	_, err := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "no_such_binary", "test")
 	require.Error(t, err)
 }
 
@@ -41,7 +42,7 @@ func TestUpdate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, _ := New(80, 24, &mocklogger.Logger{}, "hostname")
+			m, _ := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
 			_, cmd := m.Update(tt.sentMessage)
 			var msgs []tea.Msg
 			testutils.CmdToMessage(cmd, &msgs)
@@ -58,7 +59,7 @@ func TestUpdate(t *testing.T) {
 func TestUpdate_WindowSizeMsg(t *testing.T) {
 	// Test that terminal which we're wrapping gets the size it was given, because the status
 	// line is drawn by the session manager. Testing both cases when create and update terminal.
-	m, _ := New(80, 24, &mocklogger.Logger{}, "hostname")
+	m, _ := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
 	require.Equal(t, 80, m.term.Width())
 	require.Equal(t, 24, m.term.Height())
 
@@ -71,7 +72,7 @@ func TestUpdate_WindowSizeMsg(t *testing.T) {
 // Scenario: create a session with a status text and render it.
 // Expected: the view has the height of the terminal, the status text is available via Status(), but not rendered.
 func TestView_TerminalOnly(t *testing.T) {
-	m, _ := New(80, 24, &mocklogger.Logger{}, "hostname")
+	m, _ := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
 	m.SetStatus("mock status")
 
 	view := m.View()
@@ -85,7 +86,7 @@ func TestView_TerminalOnly(t *testing.T) {
 // Scenario: start a session with a long-running command.
 // Expected: PID() returns a positive number.
 func TestPID(t *testing.T) {
-	m, err := New(80, 24, &mocklogger.Logger{}, "sleep", "30")
+	m, err := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "sleep", "30")
 	require.NoError(t, err)
 	t.Cleanup(m.Close)
 
@@ -120,7 +121,7 @@ func TestHandleSessionClose(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, _ := New(80, 24, &mocklogger.Logger{}, "hostname")
+			m, _ := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
 			result := m.handleSessionClose(tt.closedMsg)()
 			require.IsType(t, tt.expectedType, result)
 
@@ -129,4 +130,21 @@ func TestHandleSessionClose(t *testing.T) {
 			}
 		})
 	}
+}
+
+// In this test we check that closing a session reports the process type it was started with,
+// both on success and on failure.
+func TestHandleSessionClose_ReportsProcessType(t *testing.T) {
+	m, err := New(80, 24, constant.ProcessTypeSSHCopyID, &mocklogger.Logger{}, "hostname")
+	require.NoError(t, err)
+
+	successResult := m.handleSessionClose(termview.ClosedMsg{})()
+	successMsg, ok := successResult.(message.RunProcessSuccess)
+	require.True(t, ok)
+	require.Equal(t, constant.ProcessTypeSSHCopyID, successMsg.ProcessType)
+
+	errorResult := m.handleSessionClose(termview.ClosedMsg{ProcessError: errors.New("mock error"), ProcessExitCode: 1})()
+	errorMsg, ok := errorResult.(message.RunProcessErrorOccurred)
+	require.True(t, ok)
+	require.Equal(t, constant.ProcessTypeSSHCopyID, errorMsg.ProcessType)
 }

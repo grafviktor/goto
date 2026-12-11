@@ -23,13 +23,14 @@ type iLogger interface {
 type Model struct {
 	term           termview.Model
 	command        string
+	processType    constant.ProcessType
 	stdErr         io.Writer
 	title          string
 	statusLineText string
 	logger         iLogger
 }
 
-func New(initialWidth, initialHeight int, log iLogger, commandAndArgs ...string) (Model, error) {
+func New(initialWidth, initialHeight int, processType constant.ProcessType, log iLogger, commandAndArgs ...string) (Model, error) {
 	stdErr := &utils.ProcessBufferWriter{}
 	term, err := termview.New(
 		termview.WithCommand(commandAndArgs[0], commandAndArgs[1:]...),
@@ -42,10 +43,11 @@ func New(initialWidth, initialHeight int, log iLogger, commandAndArgs ...string)
 	}
 
 	m := Model{
-		term:    term.Focus(),
-		command: commandAndArgs[0],
-		stdErr:  stdErr,
-		logger:  log,
+		term:        term.Focus(),
+		command:     commandAndArgs[0],
+		processType: processType,
+		stdErr:      stdErr,
+		logger:      log,
 	}
 
 	return m, nil
@@ -79,7 +81,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) handleSessionClose(msg termview.ClosedMsg) tea.Cmd {
 	if msg.ProcessError == nil && msg.ProcessExitCode == 0 {
 		return message.TeaCmd(message.RunProcessSuccess{
-			ProcessType: constant.ProcessTypeSSHConnect,
+			ProcessType: m.processType,
 			StdOut:      "",
 			StdErr:      "",
 		})
@@ -102,7 +104,7 @@ func (m *Model) handleSessionClose(msg termview.ClosedMsg) tea.Cmd {
 	}
 
 	return message.TeaCmd(message.RunProcessErrorOccurred{
-		ProcessType: constant.ProcessTypeSSHConnect,
+		ProcessType: m.processType,
 		StdOut:      "",
 		StdErr:      errorMessage,
 	})

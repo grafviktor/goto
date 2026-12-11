@@ -566,7 +566,7 @@ func newMockModelWithSession(t *testing.T) *Model {
 
 	// AddSession initialises the session, which starts the goroutine that forwards the key presses
 	// to the process. Without it, sending a key blocks.
-	_ = model.sessions.AddSession(appState.Width, appState.Height, "mock title", "sleep", "30")
+	_ = model.sessions.AddSession(appState.Width, appState.Height, constant.ProcessTypeSSHConnect, "mock title", "sleep", "30")
 	model.sessions.Selected().SetStatus("mock session status")
 	require.True(t, model.sessions.HasSessions())
 	model.layout = layoutSession
@@ -743,7 +743,7 @@ func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 func TestModel_Update_FailedStartKeepsSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 	running := model.sessions.Selected()
-	failedStartCmd := model.sessions.AddSession(80, 24, "title", "no_such_binary")
+	failedStartCmd := model.sessions.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "no_such_binary")
 	require.NotNil(t, failedStartCmd)
 
 	model.Update(failedStartCmd())

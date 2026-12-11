@@ -427,7 +427,7 @@ func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunPro
 	title := msg.Host.Title
 	previousSelected := m.sessions.Selected()
 	// The status text needs the process ID, which is known only after the session starts, so it's set below.
-	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, title, commandAndArgs...)
+	cmd := m.sessions.AddSession(m.appState.Width, m.appState.Height, constant.ProcessTypeSSHConnect, title, commandAndArgs...)
 	selected := m.sessions.Selected()
 	if selected == previousSelected {
 		// The session was not started. Leave the running sessions and the layout as they are.
