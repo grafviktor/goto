@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	dividerSymbol  = "│"
-	junctionSymbol = "┼"
+	dividerSymbol        = "│"
+	bottomJunctionSymbol = "┼"
+	titleJunctionSymbol  = " "
 )
 
 type iLogger interface {
@@ -106,18 +107,24 @@ func (m *Model) sessionSplitDivider(height int) string {
 		return m.styles.divider.Render(dividerSymbol)
 	}
 
-	lines := make([]string, height)
+	titleBarCell := m.styles.topBar.Render(titleJunctionSymbol)
+	if height == 1 {
+		return titleBarCell
+	}
+
+	lines := make([]string, height-1)
 	for i := range lines {
 		lines[i] = dividerSymbol
 	}
 
 	// The sidebar footer border is drawn on the line above the last one (the session status line).
 	// Join the border with the divider there.
-	if junctionLine := height - 2; junctionLine >= 0 {
-		lines[junctionLine] = junctionSymbol
+	if junctionLine := len(lines) - 2; junctionLine >= 0 {
+		lines[junctionLine] = bottomJunctionSymbol
 	}
 
-	return m.styles.divider.Render(strings.Join(lines, "\n"))
+	dividerCells := m.styles.divider.Render(strings.Join(lines, "\n"))
+	return titleBarCell + "\n" + dividerCells
 }
 
 // sessionPaneWidths splits the total width between the panes. The divider is

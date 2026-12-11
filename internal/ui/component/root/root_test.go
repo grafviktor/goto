@@ -1040,10 +1040,13 @@ func TestModel_Update_Split(t *testing.T) {
 
 // In this test we check that the split layout shows the top row above the session pane and that
 // the divider spans the whole window height, also after the window is resized.
-// User steps: 1) the user is connected to a host in a 80x24 window; 2) presses ctrl+b to open the sidebar;
+// User steps:
+// 1) the user is connected to a host in a 80x24 window;
+// 2) presses ctrl+b to open the sidebar;
 // 3) resizes the window to 100x30.
-// Expected after each step: the first line has the session title, the divider is drawn on every line
-// and joins the sidebar footer border on the line above the last one, the view has the window height.
+// Expected after each step: the first line has the session title without a divider symbol so the top bar
+// looks continuous, the divider is drawn on every remaining line and joins the sidebar footer border on
+// the line above the last one, and the view has the window height.
 func TestModel_View_SplitTopRow(t *testing.T) {
 	model := newMockModelWithSession(t)
 	model.Update(ctrlB)
@@ -1054,8 +1057,9 @@ func TestModel_View_SplitTopRow(t *testing.T) {
 		lines := strings.Split(model.View().Content, "\n")
 		require.Len(t, lines, height)
 		require.Contains(t, lines[0], "mock title")
-		for i, line := range lines {
-			require.Truef(t, strings.ContainsAny(line, "│┼"), "no divider on line %d", i)
+		require.False(t, strings.ContainsAny(lines[0], "│┼"))
+		for i := 1; i < len(lines); i++ {
+			require.Truef(t, strings.ContainsAny(lines[i], "│┼"), "no divider on line %d", i)
 		}
 		require.Contains(t, lines[height-2], "┼")
 	}

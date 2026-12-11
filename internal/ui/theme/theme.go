@@ -301,10 +301,14 @@ func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 
 type SplitViewStyles struct {
 	Divider lipgloss.Style
+	TopBar  lipgloss.Style
 }
 
 func (t *Theme) splitViewStyles() SplitViewStyles {
 	return SplitViewStyles{
 		Divider: lipgloss.NewStyle().Foreground(t.Colors.BackgroundColorTitle.toLipgloss()),
+		TopBar: lipgloss.NewStyle().
+			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Foreground(t.Colors.TextColorTitle.toLipgloss()),
 	}
 }

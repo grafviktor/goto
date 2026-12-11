@@ -8,6 +8,7 @@ import (
 
 type styles struct {
 	divider lipgloss.Style
+	topBar  lipgloss.Style
 }
 
 func defaultStyles() styles {
@@ -15,5 +16,6 @@ func defaultStyles() styles {
 
 	return styles{
 		divider: theme.Divider,
+		topBar:  theme.TopBar,
 	}
 }
