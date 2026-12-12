@@ -131,38 +131,51 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.appState.EmbeddedTerminalEnabled {
+		return m, m.handleEmbeddedTerminalInputEvent(msg)
+	}
+
+	return m, m.handleExternalTerminalInputEvent(msg)
+}
+
+func (m *Model) handleEmbeddedTerminalInputEvent(msg tea.Msg) tea.Cmd {
 	keyMsg, isKeyMsg := msg.(tea.KeyPressMsg)
 	hasSessions := m.sessions.HasSessions()
+	isAwaitingClose := m.layout == layoutSession && m.sessions.IsSelectedAwaitingClose()
 	if isKeyMsg &&
 		hasSessions &&
-		m.appState.EmbeddedTerminalEnabled &&
+		!isAwaitingClose &&
 		keyMsg.Keystroke() == m.keybindings.SessionToggleSidebar {
 		if m.layout == layoutSplit {
-			return m, m.closeSplit()
+			return m.closeSplit()
 		}
 
-		return m, m.openSplit()
+		return m.openSplit()
 	}
 
 	// Only the visible component receives input events.
 	if m.layout == layoutSession {
 		// Do not log msg. The key is forwarded to the session unchanged.
 		_, cmd := m.sessions.Update(msg)
-		return m, cmd
+		return cmd
 	}
 
 	// In the split layout, the sidebar consumes all input events until it is closed.
 	if m.layout == layoutSplit {
 		// The split view forwards input events to the sidebar only.
 		_, cmd := m.splitView.Update(msg)
-		return m, cmd
+		return cmd
 	}
 
+	return m.handleExternalTerminalInputEvent(msg)
+}
+
+func (m *Model) handleExternalTerminalInputEvent(msg tea.Msg) tea.Cmd {
 	// The sidebar returns itself as the updated model. Ignore it, because
 	// the root model must stay the program's model.
 	_, cmd := m.sidebar.Update(msg)
 
-	return m, cmd
+	return cmd
 }
 
 func (m *Model) handleNonInputEvent(msg tea.Msg) tea.Cmd {
@@ -218,17 +231,11 @@ func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 	if msg.ProcessType == constant.ProcessTypeSSHCopyID {
 		m.logger.Debug("[EXEC] Host SSH key copied. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
 
-		sessionEndCmd := m.handleSessionEnd()
 		if m.appState.EmbeddedTerminalEnabled {
-			return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessComplete{}))
+			return m.handleEmbeddedTerminalCopyIDSuccess()
 		}
 
-		content := msg.StdOut
-		if strings.Contains(msg.StdErr, "ERROR") || strings.Contains(msg.StdErr, "WARNING") {
-			content = msg.StdErr
-		}
-
-		return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessCompleteWithOutput{Content: content}))
+		return m.handleExternalTerminalCopyIDSuccess(msg)
 	}
 
 	if msg.ProcessType == constant.ProcessTypeSSHConnect {
@@ -239,6 +246,28 @@ func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 	}
 
 	return nil
+}
+
+// handleEmbeddedTerminalCopyIDSuccess returns to split mode if other sessions remain, otherwise to the sidebar.
+func (m *Model) handleEmbeddedTerminalCopyIDSuccess() tea.Cmd {
+	if m.sessions.HasSessions() {
+		return tea.Batch(m.openSplit(), message.TeaCmd(message.ProcessComplete{}))
+	}
+
+	sessionEndCmd := m.handleSessionEnd()
+
+	return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessComplete{}))
+}
+
+// handleExternalTerminalCopyIDSuccess shows the ssh-copy-id output in the message view.
+func (m *Model) handleExternalTerminalCopyIDSuccess(msg message.RunProcessSuccess) tea.Cmd {
+	sessionEndCmd := m.handleSessionEnd()
+	content := msg.StdOut
+	if strings.Contains(msg.StdErr, "ERROR") || strings.Contains(msg.StdErr, "WARNING") {
+		content = msg.StdErr
+	}
+
+	return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessCompleteWithOutput{Content: content}))
 }
 
 func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd {

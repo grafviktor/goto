@@ -1203,6 +1203,41 @@ func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	require.Equal(t, "LAST", selected.Text)
 }
 
+// In this test we check that an ssh-copy-id session stays open after exiting (whether it succeeded or failed)
+// until the user presses any key, and then closes and emits RunProcessSuccess.
+// User steps:
+// 1) an ssh-copy-id session is added;
+// 2) the process exits with code 0 or 1;
+// 3) the user presses a key.
+// Expected:
+// 1) the session is open;
+// 2) the session stays open with "Press any key to close" in its status line and no command is returned;
+// 3) the session is removed and RunProcessSuccess with ProcessTypeSSHCopyID is returned.
+func TestModel_Update_SSHCopyID_WaitForAnyKey(t *testing.T) {
+	for _, exitCode := range []int{0, 1} {
+		manager := New(&mocklogger.Logger{})
+		t.Cleanup(manager.CloseAll)
+		manager.AddSession(80, 24, constant.ProcessTypeSSHCopyID, "copy", "hostname")
+
+		_, cmd := manager.Update(termview.ClosedMsg{
+			ID:              manager.Selected().ID(),
+			ProcessExitCode: exitCode,
+		})
+
+		require.Nil(t, cmd)
+		require.True(t, manager.HasSessions())
+		require.Equal(t, "Press any key to close", manager.Selected().Status())
+
+		_, cmd = manager.Update(tea.KeyPressMsg{Code: 'a'})
+
+		require.False(t, manager.HasSessions())
+		require.NotNil(t, cmd)
+		require.Equal(t, message.RunProcessSuccess{
+			ProcessType: constant.ProcessTypeSSHCopyID,
+		}, cmd())
+	}
+}
+
 // statusLineOf returns the last line of the view without the escape sequences.
 func statusLineOf(manager *Model) string {
 	lines := strings.Split(manager.View().Content, "\n")

@@ -472,7 +472,16 @@ func TestModel_dispatchProcessWithEmbeddedTerminal_CopyIDStartError(t *testing.T
 // the layout returns to layoutSidebar instead of staying stuck in layoutSession with no sessions.
 // Scenario: start a Copy SSH ID session with the embedded terminal enabled, then deliver termview.ClosedMsg
 // (for both exit code 0 and non-zero exit code) and process the resulting outcome message.
-// Expected: no sessions remain and the layout returns to layoutSidebar.
+// In this test we check that an embedded ssh-copy-id session stays open after exiting until
+// the user presses any key, and then returns to the sidebar when no other sessions remain.
+// User steps:
+// 1) the user triggers ssh-copy-id with the embedded terminal enabled;
+// 2) the ssh-copy-id process exits (with success or error);
+// 3) the user presses a key.
+// Expected:
+// 1) the layout is layoutSession;
+// 2) the session stays open in layoutSession with "Press any key to close" in the status line;
+// 3) no sessions remain and the layout returns to layoutSidebar.
 func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -504,7 +513,14 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar
 
 			closedMsg := tt.closedMsg
 			closedMsg.ID = model.sessions.Selected().ID()
-			_, cmd := model.Update(closedMsg)
+			model.Update(closedMsg)
+
+			// Session stays open until the user presses a key.
+			require.True(t, model.sessions.HasSessions())
+			require.Equal(t, layoutSession, model.layout)
+			require.Equal(t, "Press any key to close", model.sessions.Selected().Status())
+
+			_, cmd := model.Update(tea.KeyPressMsg{Code: ' '})
 			var msgs []tea.Msg
 			testutils.CmdToMessage(cmd, &msgs)
 			for _, msg := range msgs {
@@ -513,6 +529,71 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar
 
 			require.False(t, model.sessions.HasSessions())
 			require.Equal(t, layoutSidebar, model.layout)
+		})
+	}
+}
+
+// In this test we check that an embedded ssh-copy-id session started while another session is open
+// stays open after exiting until the user presses any key, and then returns to split mode.
+// User steps:
+// 1) the user connects to a host in the embedded terminal;
+// 2) the user opens the sidebar and triggers ssh-copy-id;
+// 3) the ssh-copy-id process exits (with success or error);
+// 4) the user presses a key.
+// Expected:
+// 1) the first session is running in layoutSession;
+// 2) the ssh-copy-id session is shown in layoutSession;
+// 3) the ssh-copy-id session stays open in layoutSession;
+// 4) the ssh-copy-id session is closed, the first session remains open, and the layout returns to layoutSplit.
+func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSplit(t *testing.T) {
+	tests := []struct {
+		name      string
+		closedMsg termview.ClosedMsg
+	}{
+		{
+			name:      "Copy SSH ID exits with success",
+			closedMsg: termview.ClosedMsg{ProcessExitCode: 0},
+		},
+		{
+			name:      "Copy SSH ID exits with error",
+			closedMsg: termview.ClosedMsg{ProcessExitCode: 1},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			appState := MockAppState()
+			appState.EmbeddedTerminalEnabled = true
+			model := New(context.TODO(), testutils.NewMockStorage(false), appState, &mocklogger.Logger{})
+			t.Cleanup(model.closeSession)
+			model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			model.Update(newMockSSHConnectMsg())
+			require.Equal(t, layoutSession, model.layout)
+
+			host := hostModel.Host{
+				Title:         "Copy Target",
+				SSHHostConfig: &sshconfig.Config{IdentityFile: "/tmp/id_rsa", Hostname: "localhost"},
+			}
+			model.Update(message.RunProcessSSHCopyID{Host: host})
+			require.Equal(t, layoutSession, model.layout)
+
+			closedMsg := tt.closedMsg
+			closedMsg.ID = model.sessions.Selected().ID()
+			model.Update(closedMsg)
+
+			require.True(t, model.sessions.HasSessions())
+			require.Equal(t, layoutSession, model.layout)
+			require.Equal(t, "Press any key to close", model.sessions.Selected().Status())
+
+			_, cmd := model.Update(tea.KeyPressMsg{Code: 'x'})
+			var msgs []tea.Msg
+			testutils.CmdToMessage(cmd, &msgs)
+			for _, msg := range msgs {
+				model.Update(msg)
+			}
+
+			require.True(t, model.sessions.HasSessions())
+			require.Equal(t, layoutSplit, model.layout)
 		})
 	}
 }
@@ -852,8 +933,8 @@ func TestModel_Update_SessionEnd(t *testing.T) {
 	}
 }
 
-// In this test we check that the end of another process, such as ssh-copy-id, does not close
-// the running session.
+// In this test we check that the end of ssh-copy-id does not close the running session
+// and returns to split mode.
 func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 
@@ -861,7 +942,7 @@ func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 
 	require.True(t, model.sessions.HasSessions())
 	require.False(t, model.sessions.Selected().Closed())
-	require.Equal(t, layoutSession, model.layout)
+	require.Equal(t, layoutSplit, model.layout)
 }
 
 // In this test we check that a failed start of a new session does not affect the running session.

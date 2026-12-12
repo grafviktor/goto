@@ -42,10 +42,11 @@ const ellipsis = "…"
 // Model keeps the list of embedded SSH sessions in the order in which they were started.
 // Only the selected session is focused and receives the input.
 type Model struct {
-	sessions []*session.Model
-	selected int
-	width    int
-	height   int
+	sessions      []*session.Model
+	selected      int
+	awaitingClose map[int]bool
+	width         int
+	height        int
 	// notice is shown on the right side of the status line. It is shared by all sessions.
 	notice        string
 	defaultNotice string
@@ -58,6 +59,7 @@ func New(log iLogger) *Model {
 	kb := keybindings.Get()
 	defaultNotice := defaultNotificationAreaText(kb)
 	return &Model{
+		awaitingClose: make(map[int]bool),
 		logger:        log,
 		styles:        defaultStyles(),
 		notice:        defaultNotice,
@@ -140,6 +142,15 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyMsg) tea.Cmd {
 
 	// The switch keys belong to the manager. Never write them to the remote terminal.
 	if keyPress, isPress := msg.(tea.KeyPressMsg); isPress {
+		if m.awaitingClose[selected.ID()] {
+			delete(m.awaitingClose, selected.ID())
+			processType := selected.ProcessType()
+			m.removeSession(m.selected)
+			return message.TeaCmd(message.RunProcessSuccess{
+				ProcessType: processType,
+			})
+		}
+
 		switch keyPress.Keystroke() {
 		case m.keybindings.SessionNextTab:
 			// Move forward by one. After the last session, focus the first one.
@@ -373,7 +384,21 @@ func (m *Model) handleSessionClosed(msg termview.ClosedMsg) tea.Cmd {
 	}
 
 	closed := m.sessions[index]
+	if closed.ProcessType() == constant.ProcessTypeSSHCopyID {
+		m.awaitingClose[closed.ID()] = true
+		closed.SetStatus("Press any key to close")
+		return nil
+	}
+
 	_, cmd := closed.Update(msg)
+	m.removeSession(index)
+
+	return cmd
+}
+
+// removeSession closes and removes the session at index, then updates the selected index.
+func (m *Model) removeSession(index int) {
+	closed := m.sessions[index]
 	closed.Close()
 	m.sessions = slices.Delete(m.sessions, index, index+1)
 
@@ -388,8 +413,16 @@ func (m *Model) handleSessionClosed(msg termview.ClosedMsg) tea.Cmd {
 		m.selected--
 	}
 	// A background session after the selected one ended. The index of the selected session does not change.
+}
 
-	return cmd
+// IsSelectedAwaitingClose reports whether the currently selected session has finished and is waiting for a key press.
+func (m *Model) IsSelectedAwaitingClose() bool {
+	selected := m.Selected()
+	if selected == nil {
+		return false
+	}
+
+	return m.awaitingClose[selected.ID()]
 }
 
 // Selected returns the selected session, or nil if there are no sessions.
@@ -430,4 +463,5 @@ func (m *Model) CloseAll() {
 
 	m.sessions = nil
 	m.selected = 0
+	clear(m.awaitingClose)
 }
