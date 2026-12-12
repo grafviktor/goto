@@ -98,18 +98,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case message.HostSelect:
 		m.logger.Debug("[UI] Update app state. Active host id: %d", msg.HostID)
 		m.appState.Selected = msg.HostID
-	case message.ProcessComplete:
-		m.logger.Debug("[UI] Process complete. Open host list")
-		m.appState.CurrentView = state.ViewHostList
-	case message.ProcessCompleteWithOutput:
-		m.logger.Debug("[UI] Process complete. Open message view with the output")
-		m.viewMessageContent = msg.Content
-		m.appState.CurrentView = state.ViewMessage
 	}
 
 	viewCmds := m.handleNonInputEvent(msg)
 	cmds = append(cmds, viewCmds)
 	return m, tea.Batch(cmds...)
+}
+
+// ShowMessage switches the sidebar to the message view and displays the given content.
+func (m *Model) ShowMessage(content string) {
+	m.logger.Debug("[UI] Open message view with the output")
+	m.viewMessageContent = content
+	m.appState.CurrentView = state.ViewMessage
+}
+
+// ShowHostList switches the sidebar to the host list view.
+func (m *Model) ShowHostList() {
+	m.logger.Debug("[UI] Open host list")
+	m.appState.CurrentView = state.ViewHostList
 }
 
 func (m *Model) View() tea.View {

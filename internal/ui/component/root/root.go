@@ -241,8 +241,9 @@ func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 	if msg.ProcessType == constant.ProcessTypeSSHConnect {
 		m.logger.Debug("[EXEC] SSH connect process finished. Details:\n%s\n%s", msg.StdOut, msg.StdErr)
 		sessionEndCmd := m.handleSessionEnd()
+		m.sidebar.ShowHostList()
 
-		return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessComplete{}))
+		return sessionEndCmd
 	}
 
 	return nil
@@ -251,12 +252,15 @@ func (m *Model) handleProcessSuccess(msg message.RunProcessSuccess) tea.Cmd {
 // handleEmbeddedTerminalCopyIDSuccess returns to split mode if other sessions remain, otherwise to the sidebar.
 func (m *Model) handleEmbeddedTerminalCopyIDSuccess() tea.Cmd {
 	if m.sessions.HasSessions() {
-		return tea.Batch(m.openSplit(), message.TeaCmd(message.ProcessComplete{}))
+		m.sidebar.ShowHostList()
+
+		return m.openSplit()
 	}
 
 	sessionEndCmd := m.handleSessionEnd()
+	m.sidebar.ShowHostList()
 
-	return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessComplete{}))
+	return sessionEndCmd
 }
 
 // handleExternalTerminalCopyIDSuccess shows the ssh-copy-id output in the message view.
@@ -267,7 +271,9 @@ func (m *Model) handleExternalTerminalCopyIDSuccess(msg message.RunProcessSucces
 		content = msg.StdErr
 	}
 
-	return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessCompleteWithOutput{Content: content}))
+	m.sidebar.ShowMessage(content)
+
+	return sessionEndCmd
 }
 
 func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd {
@@ -287,7 +293,9 @@ func (m *Model) handleProcessError(msg message.RunProcessErrorOccurred) tea.Cmd 
 		sessionEndCmd = m.handleSessionEnd()
 	}
 
-	return tea.Batch(sessionEndCmd, message.TeaCmd(message.ProcessCompleteWithOutput{Content: errMsg}))
+	m.sidebar.ShowMessage(errMsg)
+
+	return sessionEndCmd
 }
 
 // openSplit shows the sidebar beside the session. The sidebar receives all input events until it is closed.

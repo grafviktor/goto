@@ -638,14 +638,17 @@ func TestModel_dispatchProcess_Background_Fail(t *testing.T) {
 }
 
 // In this test we check how the root model reacts when an external process ends successfully.
-// The root model must not change the current view, it sends a message to the sidebar instead.
 // Scenario: the root model receives RunProcessSuccess for every supported process type.
-// Expected: the returned command produces the message which is intended for the sidebar.
+// Expected: SSH load config dispatches HostSSHConfigLoadComplete; SSH copy ID displays the
+// output in the sidebar message view; SSH connect switches the sidebar to the host list;
+// unsupported process types do nothing.
 func TestModel_handleProcessSuccess(t *testing.T) {
 	tests := []struct {
-		name     string
-		msg      message.RunProcessSuccess
-		expected []tea.Msg
+		name            string
+		msg             message.RunProcessSuccess
+		expectedMsgs    []tea.Msg
+		expectedView    state.View
+		expectedContent string
 	}{
 		{
 			name: "SSH load config sends the parsed config",
@@ -653,7 +656,7 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 				ProcessType: constant.ProcessTypeSSHLoadConfig,
 				StdOut:      "hostname localhost\r\nport 2222\r\nidentityfile /tmp\r\nuser root",
 			},
-			expected: []tea.Msg{message.HostSSHConfigLoadComplete{
+			expectedMsgs: []tea.Msg{message.HostSSHConfigLoadComplete{
 				HostID: 0,
 				Config: sshconfig.Config{
 					Hostname:     "localhost",
@@ -662,6 +665,7 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 					User:         "root",
 				},
 			}},
+			expectedView: state.ViewEditItem,
 		},
 		{
 			name: "SSH copy ID shows stderr when it contains an error",
@@ -670,7 +674,8 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 				StdOut:      "normal output",
 				StdErr:      "foo ERROR bar",
 			},
-			expected: []tea.Msg{message.ProcessCompleteWithOutput{Content: "foo ERROR bar"}},
+			expectedView:    state.ViewMessage,
+			expectedContent: "foo ERROR bar",
 		},
 		{
 			name: "SSH copy ID shows stderr when it contains a warning",
@@ -679,7 +684,8 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 				StdOut:      "normal output",
 				StdErr:      "foo WARNING bar",
 			},
-			expected: []tea.Msg{message.ProcessCompleteWithOutput{Content: "foo WARNING bar"}},
+			expectedView:    state.ViewMessage,
+			expectedContent: "foo WARNING bar",
 		},
 		{
 			name: "SSH copy ID shows stdout when it ended successfully",
@@ -688,7 +694,8 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 				StdOut:      "normal output",
 				StdErr:      "foo SOMETHING bar",
 			},
-			expected: []tea.Msg{message.ProcessCompleteWithOutput{Content: "normal output"}},
+			expectedView:    state.ViewMessage,
+			expectedContent: "normal output",
 		},
 		{
 			name: "SSH connect opens the host list",
@@ -696,12 +703,12 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 				ProcessType: constant.ProcessTypeSSHConnect,
 				StdOut:      "normal output",
 			},
-			expected: []tea.Msg{message.ProcessComplete{}},
+			expectedView: state.ViewHostList,
 		},
 		{
-			name:     "Unsupported process sends nothing",
-			msg:      message.RunProcessSuccess{ProcessType: "unsupported"},
-			expected: nil,
+			name:         "Unsupported process sends nothing",
+			msg:          message.RunProcessSuccess{ProcessType: "unsupported"},
+			expectedView: state.ViewEditItem,
 		},
 	}
 
@@ -714,17 +721,18 @@ func TestModel_handleProcessSuccess(t *testing.T) {
 			var msgs []tea.Msg
 			testutils.CmdToMessage(cmd, &msgs)
 
-			require.Equal(t, tt.expected, msgs)
-			// The sidebar is responsible for the view, the root model must not touch it.
-			require.Equal(t, state.ViewEditItem, model.appState.CurrentView)
+			require.Equal(t, tt.expectedMsgs, msgs)
+			require.Equal(t, tt.expectedView, model.appState.CurrentView)
+			if tt.expectedContent != "" {
+				require.Equal(t, tt.expectedContent, model.sidebar.View().Content)
+			}
 		})
 	}
 }
 
 // In this test we check how the root model reacts when an external process fails.
 // Scenario: the root model receives RunProcessErrorOccurred with and without stdout.
-// Expected: the returned command produces message.ProcessCompleteWithOutput with the error text,
-// and the root model does not change the current view.
+// Expected: the sidebar switches to the message view and displays the formatted error text.
 func TestModel_handleProcessError(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -755,8 +763,9 @@ func TestModel_handleProcessError(t *testing.T) {
 			var msgs []tea.Msg
 			testutils.CmdToMessage(cmd, &msgs)
 
-			require.Equal(t, []tea.Msg{message.ProcessCompleteWithOutput{Content: tt.expected}}, msgs)
-			require.Equal(t, state.ViewHostList, model.appState.CurrentView)
+			require.Empty(t, msgs)
+			require.Equal(t, state.ViewMessage, model.appState.CurrentView)
+			require.Equal(t, tt.expected, model.sidebar.View().Content)
 		})
 	}
 }

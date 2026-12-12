@@ -90,29 +90,29 @@ func TestUpdate_ViewHostEditOpen(t *testing.T) {
 }
 
 // In this test we check that the sidebar shows a text message.
-// Scenario: the sidebar is on the host list and receives message.ProcessCompleteWithOutput.
+// Scenario: the sidebar is on the host list and ShowMessage is called.
 // Expected: the content is stored, the current view is the message view and the view renders the content.
-func TestUpdate_ProcessCompleteWithOutput(t *testing.T) {
+func TestShowMessage(t *testing.T) {
 	model := newMockModel()
 	model.appState.CurrentView = state.ViewHostList
 
-	updated, _ := model.Update(message.ProcessCompleteWithOutput{Content: "mock message content"})
+	model.ShowMessage("mock message content")
 
-	require.Equal(t, "mock message content", updated.(*Model).viewMessageContent)
-	require.Equal(t, state.ViewMessage, updated.(*Model).appState.CurrentView)
-	require.Equal(t, "mock message content", updated.(*Model).View().Content)
+	require.Equal(t, "mock message content", model.viewMessageContent)
+	require.Equal(t, state.ViewMessage, model.appState.CurrentView)
+	require.Equal(t, "mock message content", model.View().Content)
 }
 
 // In this test we check that the sidebar can return to the host list.
-// Scenario: the sidebar shows a message and receives message.ProcessComplete.
+// Scenario: the sidebar shows a message and ShowHostList is called.
 // Expected: the current view is the host list.
-func TestUpdate_ProcessComplete(t *testing.T) {
+func TestShowHostList(t *testing.T) {
 	model := newMockModel()
 	model.appState.CurrentView = state.ViewMessage
 
-	updated, _ := model.Update(message.ProcessComplete{})
+	model.ShowHostList()
 
-	require.Equal(t, state.ViewHostList, updated.(*Model).appState.CurrentView)
+	require.Equal(t, state.ViewHostList, model.appState.CurrentView)
 }
 
 func Test_view(t *testing.T) {
