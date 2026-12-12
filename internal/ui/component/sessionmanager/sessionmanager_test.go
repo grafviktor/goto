@@ -1032,10 +1032,16 @@ func TestModel_Update_SessionClosed_FirstAndMiddleSession(t *testing.T) {
 	require.Len(t, manager.sessions, 2)
 }
 
-// In this test we check that a session which ends with an error is removed and the error is reported.
-// Scenario: add two sessions, end the selected one with exit code 1.
-// Expected: the session is removed, the previous one is selected, and the returned command reports the error
-// with the exit code.
+// In this test we check that a session which ends with an error stays open until the user presses
+// any key, and then is removed and selects the previous session.
+// User steps:
+// 1) two sessions are open, the second one is selected;
+// 2) the second session exits with code 1;
+// 3) the user presses a key.
+// Expected:
+// 1) both sessions are open;
+// 2) the second session stays open with "Press any key to close" in its status line and no command is returned;
+// 3) the second session is removed, the first one is selected, and RunProcessSuccess is returned.
 func TestModel_Update_SessionClosed_Error(t *testing.T) {
 	manager := New(&mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1044,11 +1050,17 @@ func TestModel_Update_SessionClosed_Error(t *testing.T) {
 
 	_, cmd := manager.Update(termview.ClosedMsg{ID: second.ID(), ProcessExitCode: 1})
 
+	require.Nil(t, cmd)
+	require.Same(t, second, manager.Selected())
+	require.Len(t, manager.sessions, 2)
+	require.Equal(t, "Press any key to close", second.Status())
+
+	_, cmd = manager.Update(tea.KeyPressMsg{Code: 'a'})
+
 	require.NotNil(t, cmd)
-	errorMsg, ok := cmd().(message.RunProcessErrorOccurred)
-	require.True(t, ok)
-	require.Equal(t, constant.ProcessTypeSSHConnect, errorMsg.ProcessType)
-	require.Contains(t, errorMsg.StdErr, "exited with code 1")
+	require.Equal(t, message.RunProcessSuccess{
+		ProcessType: constant.ProcessTypeSSHConnect,
+	}, cmd())
 	require.Same(t, first, manager.Selected())
 	require.Len(t, manager.sessions, 1)
 }

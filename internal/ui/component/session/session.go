@@ -31,18 +31,12 @@ type Model struct {
 }
 
 func New(initialWidth, initialHeight int, processType constant.ProcessType, log iLogger, commandAndArgs ...string) (Model, error) {
-	var (
-		term   termview.Model
-		stdErr io.Writer
-		err    error
+	// Keep stderr on the terminal screen so both ssh and ssh-copy-id errors remain visible in the session.
+	term, err := termview.New(
+		termview.WithCommand(commandAndArgs[0], commandAndArgs[1:]...),
+		termview.WithInitialWidth(initialWidth),
+		termview.WithInitialHeight(initialHeight),
 	)
-
-	if processType == constant.ProcessTypeSSHCopyID {
-		term, err = newSSHCopyIDTermView(initialWidth, initialHeight, commandAndArgs...)
-	} else {
-		stdErr = &utils.ProcessBufferWriter{}
-		term, err = newSSHSessionTermView(initialWidth, initialHeight, stdErr, commandAndArgs...)
-	}
 	if err != nil {
 		return Model{}, err
 	}
@@ -51,30 +45,10 @@ func New(initialWidth, initialHeight int, processType constant.ProcessType, log 
 		term:        term.Focus(),
 		command:     commandAndArgs[0],
 		processType: processType,
-		stdErr:      stdErr,
 		logger:      log,
 	}
 
 	return m, nil
-}
-
-func newSSHSessionTermView(initialWidth, initialHeight int, stdErr io.Writer, commandAndArgs ...string) (termview.Model, error) {
-	return termview.New(
-		termview.WithCommand(commandAndArgs[0], commandAndArgs[1:]...),
-		termview.WithStdErr(stdErr),
-		termview.WithInitialWidth(initialWidth),
-		termview.WithInitialHeight(initialHeight),
-	)
-}
-
-// newSSHCopyIDTermView creates a termview for ssh-copy-id without redirecting stderr,
-// because ssh-copy-id prints its output to stderr and it must remain visible on the terminal screen.
-func newSSHCopyIDTermView(initialWidth, initialHeight int, commandAndArgs ...string) (termview.Model, error) {
-	return termview.New(
-		termview.WithCommand(commandAndArgs[0], commandAndArgs[1:]...),
-		termview.WithInitialWidth(initialWidth),
-		termview.WithInitialHeight(initialHeight),
-	)
 }
 
 func (m *Model) Init() tea.Cmd {

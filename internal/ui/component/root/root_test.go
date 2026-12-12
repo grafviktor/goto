@@ -895,42 +895,45 @@ func endSession(model *Model, session *session.Model, exitCode int) {
 	}
 }
 
-// In this test we check that when the only session ends, with success or with an error, the root
-// model returns to the sidebar layout and the sidebar shows the result.
+// In this test we check that when the only session ends gracefully it returns to the sidebar immediately,
+// and when it ends with an error it stays open until the user presses any key before returning to the sidebar.
 func TestModel_Update_SessionEnd(t *testing.T) {
-	tests := []struct {
-		name         string
-		exitCode     int
-		expectedView state.View
-		expectedText string
-	}{
-		{
-			name:         "Session ends gracefully",
-			exitCode:     0,
-			expectedView: state.ViewHostList,
-		},
-		{
-			name:         "Session ends with an error",
-			exitCode:     1,
-			expectedView: state.ViewMessage,
-			expectedText: "exited with code 1",
-		},
-	}
+	t.Run("Session ends gracefully", func(t *testing.T) {
+		model := newMockModelWithSession(t)
+		session := model.sessions.Selected()
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			model := newMockModelWithSession(t)
-			session := model.sessions.Selected()
+		endSession(model, session, 0)
 
-			endSession(model, session, tt.exitCode)
+		require.True(t, session.Closed())
+		require.False(t, model.sessions.HasSessions())
+		require.Equal(t, layoutSidebar, model.layout)
+		require.Equal(t, state.ViewHostList, model.appState.CurrentView)
+	})
 
-			require.True(t, session.Closed())
-			require.False(t, model.sessions.HasSessions())
-			require.Equal(t, layoutSidebar, model.layout)
-			require.Equal(t, tt.expectedView, model.appState.CurrentView)
-			require.Contains(t, model.sidebar.View().Content, tt.expectedText)
-		})
-	}
+	t.Run("Session ends with an error", func(t *testing.T) {
+		model := newMockModelWithSession(t)
+		session := model.sessions.Selected()
+
+		endSession(model, session, 1)
+
+		// Session stays open until the user presses any key.
+		require.False(t, session.Closed())
+		require.True(t, model.sessions.HasSessions())
+		require.Equal(t, layoutSession, model.layout)
+		require.Equal(t, "Press any key to close", session.Status())
+
+		_, cmd := model.Update(tea.KeyPressMsg{Code: ' '})
+		var msgs []tea.Msg
+		testutils.CmdToMessage(cmd, &msgs)
+		for _, msg := range msgs {
+			model.Update(msg)
+		}
+
+		require.True(t, session.Closed())
+		require.False(t, model.sessions.HasSessions())
+		require.Equal(t, layoutSidebar, model.layout)
+		require.Equal(t, state.ViewHostList, model.appState.CurrentView)
+	})
 }
 
 // In this test we check that the end of ssh-copy-id does not close the running session

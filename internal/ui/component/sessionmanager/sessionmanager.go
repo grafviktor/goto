@@ -384,7 +384,10 @@ func (m *Model) handleSessionClosed(msg termview.ClosedMsg) tea.Cmd {
 	}
 
 	closed := m.sessions[index]
-	if closed.ProcessType() == constant.ProcessTypeSSHCopyID {
+	isCopyID := closed.ProcessType() == constant.ProcessTypeSSHCopyID
+	isConnectError := closed.ProcessType() == constant.ProcessTypeSSHConnect &&
+		(msg.ProcessError != nil || msg.ProcessExitCode != 0)
+	if isCopyID || isConnectError {
 		m.awaitingClose[closed.ID()] = true
 		closed.SetStatus("Press any key to close")
 		return nil
