@@ -44,6 +44,6 @@ func defaultStyles() styles {
 		paginatorActiveDot:   themeSettings.ListExtra.PaginatorActiveDot,
 		paginatorInactiveDot: themeSettings.ListExtra.PaginatorInactiveDot,
 		prompt:               themeSettings.ListExtra.Prompt,
-		selectedTitle:        themeSettings.SessionManager.SelectedTitle,
+		selectedTitle:        themeSettings.ListExtra.SelectedTitle,
 	}
 }

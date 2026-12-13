@@ -171,9 +171,19 @@ type ListExtraStyles struct {
 	Prompt            lipgloss.Style
 	FilterInput       lipgloss.Style
 	Footer            lipgloss.Style // Top border above key map to match the SSH session status line.
+	SelectedTitle     lipgloss.Style
 	// These 2 paginator styles are string values.
 	PaginatorActiveDot   string
 	PaginatorInactiveDot string
+}
+
+// selectedTitleStyle draws the active title badge. It's shared by the lists, edit form, and session manager.
+func (t *Theme) selectedTitleStyle() lipgloss.Style {
+	return lipgloss.NewStyle().
+		Background(t.Colors.TextColorTitle.toLipgloss()).
+		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Bold(true).
+		Padding(0, 1)
 }
 
 // keyMapFooterStyle draws a border above the key shortcuts. It's shared by the lists and the edit form,
@@ -190,9 +200,9 @@ func (t *Theme) listExtraStyles() ListExtraStyles {
 	s := ListExtraStyles{}
 
 	s.GroupAbbreviation = lipgloss.NewStyle().
-		// Swap colors between each other to separate group abbreviation from title.
-		Background(t.Colors.TextColorTitle.toLipgloss()).
-		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Foreground(t.Colors.TextColorTitle.toLipgloss()).
+		Bold(true).
 		Padding(0, 1)
 
 	s.GroupHint = lipgloss.NewStyle().
@@ -204,6 +214,7 @@ func (t *Theme) listExtraStyles() ListExtraStyles {
 		Foreground(t.Colors.TextColor.toLipgloss())
 
 	s.Footer = t.keyMapFooterStyle()
+	s.SelectedTitle = t.selectedTitleStyle()
 
 	// These 2 paginator styles are string values.
 	s.PaginatorActiveDot = lipgloss.NewStyle().
@@ -258,9 +269,7 @@ func (t *Theme) editFormStyles() EditForm {
 	s := EditForm{}
 
 	s.KeyMap = t.keyMapFooterStyle()
-	s.SelectedTitle = lipgloss.NewStyle().
-		BorderForeground(t.Colors.TextColorSelected2.toLipgloss()).
-		Foreground(t.Colors.TextColorSelected1.toLipgloss())
+	s.SelectedTitle = t.selectedTitleStyle()
 	s.Title = lipgloss.NewStyle().
 		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 		Foreground(t.Colors.TextColorTitle.toLipgloss()).
@@ -285,11 +294,7 @@ func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Foreground(t.Colors.TextColorTitle.toLipgloss()).
 			Padding(0, 1),
-		SelectedTitle: lipgloss.NewStyle().
-			Background(t.Colors.TextColorTitle.toLipgloss()).
-			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
-			Bold(true).
-			Padding(0, 1),
+		SelectedTitle: t.selectedTitleStyle(),
 		Title: lipgloss.NewStyle().
 			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Foreground(t.Colors.TextColorTitle.toLipgloss()).

@@ -33,6 +33,8 @@ type styles struct {
 
 	// footer draws a border above the key shortcuts.
 	footer lipgloss.Style
+
+	selectedTitle lipgloss.Style
 }
 
 func defaultStyles() styles {
@@ -50,5 +52,6 @@ func defaultStyles() styles {
 		paginatorInactiveDot: themeSettings.ListExtra.PaginatorInactiveDot,
 		prompt:               themeSettings.ListExtra.Prompt,
 		footer:               themeSettings.ListExtra.Footer,
+		selectedTitle:        themeSettings.ListExtra.SelectedTitle,
 	}
 }

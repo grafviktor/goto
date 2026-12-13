@@ -96,6 +96,7 @@ func New(_ context.Context, storage storage.HostStorage, appState *state.State, 
 	// Setup styles.
 	styles := defaultStyles()
 	model.Styles = styles.list
+	model.Styles.Title = styles.selectedTitle
 	model.Styles.HelpStyle = styles.footer
 	filterStyles := model.FilterInput.Styles()
 	filterStyles.Focused.Prompt = styles.prompt
@@ -1024,7 +1025,7 @@ func (m *Model) SetTitle(title string) {
 }
 
 func (m *Model) resetTitleStyle() {
-	m.Styles.Title = m.styles.list.Title
+	m.Styles.Title = m.styles.selectedTitle
 }
 
 func (m *Model) displayNotificationMsg(msg string) tea.Cmd {
