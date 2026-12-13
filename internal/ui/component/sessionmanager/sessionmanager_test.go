@@ -1053,7 +1053,12 @@ func TestModel_Update_SessionClosed_Error(t *testing.T) {
 	require.Nil(t, cmd)
 	require.Same(t, second, manager.Selected())
 	require.Len(t, manager.sessions, 2)
-	require.Equal(t, "Press any key to close", second.Status())
+	require.Equal(t, "status", second.Status())
+	statusLine := statusLineOf(manager)
+	require.Contains(t, statusLine, "status")
+	require.Contains(t, statusLine, "Press any key to close")
+	require.NotContains(t, statusLine, manager.defaultNotice)
+	require.Less(t, strings.Index(statusLine, "status"), strings.Index(statusLine, "Press any key to close"))
 
 	_, cmd = manager.Update(tea.KeyPressMsg{Code: 'a'})
 
@@ -1063,6 +1068,9 @@ func TestModel_Update_SessionClosed_Error(t *testing.T) {
 	}, cmd())
 	require.Same(t, first, manager.Selected())
 	require.Len(t, manager.sessions, 1)
+	statusLine = statusLineOf(manager)
+	require.Contains(t, statusLine, manager.defaultNotice)
+	require.NotContains(t, statusLine, "Press any key to close")
 }
 
 // In this test we check that a session is removed when the user types "exit" in a real process.
@@ -1238,7 +1246,9 @@ func TestModel_Update_SSHCopyID_WaitForAnyKey(t *testing.T) {
 
 		require.Nil(t, cmd)
 		require.True(t, manager.HasSessions())
-		require.Equal(t, "Press any key to close", manager.Selected().Status())
+		statusLine := statusLineOf(manager)
+		require.Contains(t, statusLine, "Press any key to close")
+		require.NotContains(t, statusLine, manager.defaultNotice)
 
 		_, cmd = manager.Update(tea.KeyPressMsg{Code: 'a'})
 

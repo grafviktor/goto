@@ -292,12 +292,17 @@ func (m *Model) statusLineView() string {
 		statusText = selected.Status()
 	}
 
+	notice := m.notice
+	if m.IsSelectedAwaitingClose() && m.notice == m.defaultNotice {
+		notice = "Press any key to close"
+	}
+
 	// To calculate style paddings from both sides we use m.styles.footer.GetHorizontalFrameSize().
 	availableWidth := m.width - m.styles.footer.GetHorizontalFrameSize()
-	gapSize := availableWidth - lipgloss.Width(statusText) - lipgloss.Width(m.notice)
+	gapSize := availableWidth - lipgloss.Width(statusText) - lipgloss.Width(notice)
 	gapSize = max(gapSize, 1)
 	gap := strings.Repeat(" ", gapSize)
-	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, m.notice)
+	status := lipgloss.JoinHorizontal(lipgloss.Top, statusText, gap, notice)
 	if availableWidth > 0 && lipgloss.Width(status) > availableWidth {
 		status = ansi.Truncate(status, availableWidth, " "+ellipsis)
 	}
@@ -389,7 +394,6 @@ func (m *Model) handleSessionClosed(msg termview.ClosedMsg) tea.Cmd {
 		(msg.ProcessError != nil || msg.ProcessExitCode != 0)
 	if isCopyID || isConnectError {
 		m.awaitingClose[closed.ID()] = true
-		closed.SetStatus("Press any key to close")
 		return nil
 	}
 

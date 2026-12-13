@@ -498,7 +498,7 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar
 			// Session stays open until the user presses a key.
 			require.True(t, model.sessions.HasSessions())
 			require.Equal(t, layoutSession, model.layout)
-			require.Equal(t, "Press any key to close", model.sessions.Selected().Status())
+			require.Contains(t, model.sessions.View().Content, "Press any key to close")
 
 			_, cmd := model.Update(tea.KeyPressMsg{Code: ' '})
 			var msgs []tea.Msg
@@ -563,7 +563,7 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSplit(t
 
 			require.True(t, model.sessions.HasSessions())
 			require.Equal(t, layoutSession, model.layout)
-			require.Equal(t, "Press any key to close", model.sessions.Selected().Status())
+			require.Contains(t, model.sessions.View().Content, "Press any key to close")
 
 			_, cmd := model.Update(tea.KeyPressMsg{Code: 'x'})
 			var msgs []tea.Msg
@@ -909,7 +909,7 @@ func TestModel_Update_SessionEnd(t *testing.T) {
 		require.False(t, session.Closed())
 		require.True(t, model.sessions.HasSessions())
 		require.Equal(t, layoutSession, model.layout)
-		require.Equal(t, "Press any key to close", session.Status())
+		require.Contains(t, model.View().Content, "Press any key to close")
 
 		_, cmd := model.Update(tea.KeyPressMsg{Code: ' '})
 		var msgs []tea.Msg
