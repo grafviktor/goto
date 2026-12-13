@@ -648,12 +648,13 @@ func (m *EditModel) inputsView() string {
 }
 
 func (m *EditModel) headerView() string {
-	style := m.styles.title
+	title := m.styles.selectedTitle.Render(m.title)
+	barStyle := m.styles.title.Padding(0)
 	if m.width > 0 {
-		style = style.Width(m.width).MaxWidth(m.width).MaxHeight(1)
+		barStyle = barStyle.Width(m.width).MaxWidth(m.width).MaxHeight(1)
 	}
 
-	return style.Render(m.title)
+	return barStyle.Render(title)
 }
 
 func (m *EditModel) helpView() string {

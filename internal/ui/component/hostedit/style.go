@@ -23,7 +23,7 @@ func defaultStyles() styles {
 		componentMargins: lipgloss.NewStyle().Margin(1, 0),
 		help:             themeSettings.ListHelp,
 		keyMap:           themeSettings.EditForm.KeyMap,
-		selectedTitle:    themeSettings.EditForm.SelectedTitle,
+		selectedTitle:    themeSettings.SessionManager.SelectedTitle,
 		textReadonly:     themeSettings.EditForm.TextReadonly,
 		title:            themeSettings.EditForm.Title,
 	}

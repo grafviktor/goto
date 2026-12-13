@@ -23,6 +23,7 @@ func TestNew(t *testing.T) {
 	require.False(t, model.KeyMap.Quit.Enabled())
 	require.False(t, model.KeyMap.ForceQuit.Enabled())
 	require.Equal(t, "select group", model.Title)
+	require.Equal(t, model.styles.selectedTitle.Render("select group"), model.Styles.Title.Render("select group"))
 }
 
 func TestInit(t *testing.T) {

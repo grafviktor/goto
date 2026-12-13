@@ -74,6 +74,7 @@ func New(_ context.Context, repo storage.HostStorage, appState *state.State, log
 
 	// Setup model styles.
 	model.Styles = styles.list
+	model.Styles.Title = styles.selectedTitle
 	model.Styles.HelpStyle = styles.footer
 	model.Paginator.ActiveDot = styles.paginatorActiveDot
 	model.Paginator.InactiveDot = styles.paginatorInactiveDot
