@@ -11,6 +11,7 @@ type styles struct {
 	selectedTitle lipgloss.Style
 	title         lipgloss.Style
 	footer        lipgloss.Style
+	notice        lipgloss.Style
 }
 
 func defaultStyles() styles {
@@ -21,5 +22,6 @@ func defaultStyles() styles {
 		selectedTitle: theme.SelectedTitle,
 		title:         theme.Title,
 		footer:        theme.Footer,
+		notice:        theme.Notice,
 	}
 }

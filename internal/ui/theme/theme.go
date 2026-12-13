@@ -275,6 +275,7 @@ type SessionManagerStyles struct {
 	SelectedTitle lipgloss.Style
 	Title         lipgloss.Style
 	Footer        lipgloss.Style
+	Notice        lipgloss.Style
 }
 
 // sessionManagerStyles draws the top row in the same way as the host list title.
@@ -298,6 +299,8 @@ func (t *Theme) sessionManagerStyles() SessionManagerStyles {
 			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Border(lipgloss.NormalBorder(), true, false, false, false).
 			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
+		Notice: lipgloss.NewStyle().
+			Foreground(t.Colors.TextColor.toLipgloss()),
 	}
 }
 

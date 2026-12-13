@@ -1275,10 +1275,14 @@ func selectText(manager *Model, s *session.Model, text string) tea.Cmd {
 }
 
 // In this test we check that a text selection is copied to the clipboard and shown in the status line.
-// User steps: 1) the user has one session, the status line shows the hint; 2) selects three lines of text with
-// the mouse; 3) the notice time is over.
-// Expected: 1) the hint; 2) the clipboard command and the timer command are returned, the status line shows
-// "3 line(s) copied to clipboard" instead of the hint; 3) the hint is shown again.
+// User steps:
+// 1) the user has one session, the status line shows the hint;
+// 2) selects three lines of text with the mouse;
+// 3) the notice time is over.
+// Expected:
+// 1) the hint;
+// 2) the clipboard command and the timer command are returned, the status line shows "3 line(s) copied to clipboard" instead of the hint;
+// 3) the hint is shown again.
 func TestModel_Update_TextSelected(t *testing.T) {
 	manager := newManagerWithSession(t)
 	require.Contains(t, statusLineOf(manager), manager.defaultNotice)
@@ -1346,4 +1350,31 @@ func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
 	status = statusLineOf(manager)
 	require.Contains(t, status, manager.defaultNotice)
 	require.NotContains(t, status, "copied to clipboard")
+}
+
+// In this test we check that status messages (clipboard copy notice and awaiting-close prompt)
+// are highlighted with the notice style, while the default keybinding hints are not.
+// User steps:
+// 1) open a session and view the default status line;
+// 2) select text to trigger the clipboard notice;
+// 3) clear the notice and close the session with an error to trigger the awaiting-close prompt.
+// Expected:
+// 1) default hints are not styled with notice style;
+// 2) clipboard notice is styled with notice style;
+// 3) "Press any key to close" is styled with notice style.
+func TestModel_View_StatusLine_NoticeStyle(t *testing.T) {
+	manager := newManagerWithSession(t)
+	rawStatusLine := func() string {
+		lines := strings.Split(manager.View().Content, "\n")
+		return lines[len(lines)-1]
+	}
+
+	require.NotContains(t, rawStatusLine(), manager.styles.notice.Render(manager.defaultNotice))
+
+	selectText(manager, manager.Selected(), "one")
+	require.Contains(t, rawStatusLine(), manager.styles.notice.Render("1 line(s) copied to clipboard"))
+
+	manager.Update(clearNoticeMsg{})
+	manager.Update(termview.ClosedMsg{ID: manager.Selected().ID(), ProcessExitCode: 1})
+	require.Contains(t, rawStatusLine(), manager.styles.notice.Render("Press any key to close"))
 }

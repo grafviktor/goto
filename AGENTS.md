@@ -45,5 +45,22 @@
 ## Testing ##
 
 * Each test must include comments explaining its purpose, the scenario being tested, and the expected behaviour. The comments must be concise and clear.
-* For tests that simulate user behaviour, explicitly document the exact sequence of user actions being performed and the expected outcome of each step. Every step should come on a separate line.
+* For tests that simulate user behaviour, explicitly document the exact sequence of user actions being performed and the expected outcome of each step. Every step should come on a separate line. Preferably, that every expectation should be on a separate line as well. Example:
+
+  ```go
+  // In this test we check that ...
+  // User steps:
+  // 1) First user action;
+  // 2) Second user action;
+  // 3) Third user action.
+  // Expected:
+  // 1) First expected outcome;
+  // 2) Second expected outcome;
+  // 3) Third expected outcome.
+  func TestModel_Update_TextSelected(t *testing.T) {
+      manager := newManagerWithSession(t)
+      require.Contains(t, statusLineOf(manager), manager.defaultNotice)
+      ...
+  }
+  ```
 * When running external commands in tests, ensure that these commands are available on Windows and Unix systems, for instance `whoami` or `hostname` are good examples. Avoid using echo as it may not work consistently across different shells. Avoid branching such as `if runtime.GOOS == "windows"` if possible.

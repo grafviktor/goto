@@ -293,8 +293,10 @@ func (m *Model) statusLineView() string {
 	}
 
 	notice := m.notice
-	if m.IsSelectedAwaitingClose() && m.notice == m.defaultNotice {
-		notice = "Press any key to close"
+	if m.IsSelectedAwaitingClose() &&
+		// Without this check, on closed session copy to clipboard notification will not be shown.
+		m.notice == m.defaultNotice {
+		notice = m.styles.notice.Render("Press any key to close")
 	}
 
 	// To calculate style paddings from both sides we use m.styles.footer.GetHorizontalFrameSize().
@@ -367,7 +369,8 @@ func (m *Model) handleTextSelected(msg termview.TextSelectedMsg) tea.Cmd {
 	}
 
 	lines := strings.Split(msg.Text, "\n")
-	m.notice = fmt.Sprintf("%d line(s) copied to clipboard", len(lines))
+	notice := fmt.Sprintf("%d line(s) copied to clipboard", len(lines))
+	m.notice = m.styles.notice.Render(notice)
 
 	return tea.Batch(
 		tea.SetClipboard(msg.Text),
