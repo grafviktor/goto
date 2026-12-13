@@ -139,13 +139,17 @@ func (m *Model) handleInputEvent(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) handleEmbeddedTerminalInputEvent(msg tea.Msg) tea.Cmd {
-	keyMsg, isKeyMsg := msg.(tea.KeyPressMsg)
-	hasSessions := m.sessions.HasSessions()
 	isAwaitingClose := m.layout == layoutSession && m.sessions.IsSelectedAwaitingClose()
-	if isKeyMsg &&
-		hasSessions &&
-		!isAwaitingClose &&
-		keyMsg.Keystroke() == m.keybindings.SessionToggleSidebar {
+	if isAwaitingClose {
+		_, cmd := m.sessions.Update(msg)
+		return cmd
+	}
+
+	keyMsg, isKeyMsg := msg.(tea.KeyPressMsg)
+	isToggleSidebarKey := isKeyMsg && keyMsg.Keystroke() == m.keybindings.SessionToggleSidebar
+	hasSessions := m.sessions.HasSessions()
+
+	if isToggleSidebarKey && hasSessions {
 		if m.layout == layoutSplit {
 			return m.closeSplit()
 		}
