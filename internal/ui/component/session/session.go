@@ -15,9 +15,6 @@ import (
 
 type iLogger interface {
 	Debug(format string, args ...any)
-	// TODO: get rid of unused methods in logger
-	// Info(format string, args ...any)
-	// Error(format string, args ...any)
 }
 
 type Model struct {
