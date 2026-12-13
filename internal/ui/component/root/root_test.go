@@ -157,52 +157,32 @@ func TestModel_dispatchProcessSSHConnectWithEmbeddedTerminal_StatusHasPID(t *tes
 
 	selected := model.sessions.Selected()
 	require.Positive(t, selected.PID())
-	require.Equal(t, fmt.Sprintf("Title: My Server • Host: localhost • PID: %d", selected.PID()), selected.Status())
+	require.Equal(t, fmt.Sprintf("Host: localhost • PID: %d", selected.PID()), selected.Status())
 }
 
-// In this test we check that formatSessionStatus builds the status line from group, host, title, and PID.
-// Scenario: format status with and without a group, and when the title differs from or equals the hostname.
-// Expected: "Group: <group>" is shown only when the group is set, "Title: <title>" is shown only when
-// the title differs from the hostname, "Host: <hostname>" and "PID: <pid>" are always shown.
+// In this test we check that formatSessionStatus builds the status line from group, host, and PID.
+// Scenario: format status with and without a group.
+// Expected: "Group: <group>" is shown only when the group is set, "Host: <hostname>" and "PID: <pid>" are always shown.
 func TestModel_formatSessionStatus(t *testing.T) {
 	model := &Model{}
 	tests := []struct {
 		name     string
 		group    string
 		host     string
-		title    string
 		pid      int
 		expected string
 	}{
 		{
-			name:     "group and title differ from host",
+			name:     "group present",
 			group:    "prod",
 			host:     "10.0.0.1",
-			title:    "web-1",
-			pid:      1234,
-			expected: "Group: prod • Title: web-1 • Host: 10.0.0.1 • PID: 1234",
-		},
-		{
-			name:     "group present, title equals host",
-			group:    "prod",
-			host:     "10.0.0.1",
-			title:    "10.0.0.1",
 			pid:      1234,
 			expected: "Group: prod • Host: 10.0.0.1 • PID: 1234",
 		},
 		{
-			name:     "no group, title differs from host",
+			name:     "no group",
 			group:    "",
 			host:     "10.0.0.1",
-			title:    "web-1",
-			pid:      1234,
-			expected: "Title: web-1 • Host: 10.0.0.1 • PID: 1234",
-		},
-		{
-			name:     "no group, title equals host",
-			group:    "",
-			host:     "10.0.0.1",
-			title:    "10.0.0.1",
 			pid:      1234,
 			expected: "Host: 10.0.0.1 • PID: 1234",
 		},
@@ -210,7 +190,7 @@ func TestModel_formatSessionStatus(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			actual := model.formatSessionStatus(tt.group, tt.host, tt.title, tt.pid)
+			actual := model.formatSessionStatus(tt.group, tt.host, tt.pid)
 			require.Equal(t, tt.expected, actual)
 		})
 	}
@@ -412,7 +392,7 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSidebar(t *testin
 	selected := model.sessions.Selected()
 	require.NotNil(t, selected)
 	require.Positive(t, selected.PID())
-	require.Equal(t, fmt.Sprintf("Title: My Server • Host: localhost • PID: %d", selected.PID()), selected.Status())
+	require.Equal(t, fmt.Sprintf("Host: localhost • PID: %d", selected.PID()), selected.Status())
 }
 
 // In this test we check that Copy SSH ID from split view closes split view, focuses the new

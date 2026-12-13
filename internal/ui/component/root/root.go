@@ -511,7 +511,7 @@ func (m *Model) dispatchProcessWithEmbeddedTerminal(
 		return cmd
 	}
 
-	statusText := m.formatSessionStatus(group, hostname, title, selected.PID())
+	statusText := m.formatSessionStatus(group, hostname, selected.PID())
 	selected.SetStatus(statusText)
 
 	if m.layout == layoutSplit {
@@ -524,14 +524,10 @@ func (m *Model) dispatchProcessWithEmbeddedTerminal(
 	return cmd
 }
 
-func (m *Model) formatSessionStatus(group, host, title string, pid int) string {
+func (m *Model) formatSessionStatus(group, host string, pid int) string {
 	var sb strings.Builder
 	if !utils.StringEmpty(&group) {
 		fmt.Fprintf(&sb, "Group: %s • ", group)
-	}
-
-	if title != host {
-		fmt.Fprintf(&sb, "Title: %s • ", title)
 	}
 
 	fmt.Fprintf(&sb, "Host: %s • PID: %d", host, pid)
