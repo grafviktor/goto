@@ -1031,6 +1031,7 @@ func TestModel_Update_SwitchSession_IgnoredInSplit(t *testing.T) {
 // Expected: 2) the first session is selected; 4) the first session stays selected.
 func TestModel_Update_ClickTitle(t *testing.T) {
 	model := newMockModelWithSession(t)
+	model.appState.MouseEnabled = true
 	first := model.sessions.Selected()
 	model.Update(newMockSSHConnectMsg())
 	second := model.sessions.Selected()

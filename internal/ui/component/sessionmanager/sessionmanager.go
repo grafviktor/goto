@@ -13,6 +13,7 @@ import (
 	"github.com/grafviktor/termview"
 
 	"github.com/grafviktor/goto/internal/constant"
+	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/ui/component/session"
 	"github.com/grafviktor/goto/internal/ui/keybindings"
 	"github.com/grafviktor/goto/internal/ui/message"
@@ -50,16 +51,18 @@ type Model struct {
 	// notice is shown on the right side of the status line. It is shared by all sessions.
 	notice        string
 	defaultNotice string
+	appState      *state.State
 	keybindings   *keybindings.Keybindings
 	styles        styles
 	logger        iLogger
 }
 
-func New(log iLogger) *Model {
+func New(appState *state.State, log iLogger) *Model {
 	kb := keybindings.Get()
 	defaultNotice := defaultNotificationAreaText(kb)
 	return &Model{
 		awaitingClose: make(map[int]bool),
+		appState:      appState,
 		logger:        log,
 		styles:        defaultStyles(),
 		notice:        defaultNotice,
@@ -112,11 +115,7 @@ func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
 	topRowHeight := m.topRowHeight()
 	if msg.Mouse().Y < topRowHeight {
 		// Do not send clicks on the top row to the remote machine.
-		click, isClick := msg.(tea.MouseClickMsg)
-		if isClick && click.Button == tea.MouseLeft {
-			m.selectTabAt(click.X)
-		}
-
+		m.handleTopRowClick(msg)
 		return nil
 	}
 
@@ -131,6 +130,17 @@ func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
 	_, cmd := selected.Update(shiftMouseY(msg, -topRowHeight))
 
 	return cmd
+}
+
+func (m *Model) handleTopRowClick(msg tea.MouseMsg) {
+	if !m.appState.MouseEnabled {
+		return
+	}
+
+	click, isClick := msg.(tea.MouseClickMsg)
+	if isClick && click.Button == tea.MouseLeft {
+		m.selectTabAt(click.X)
+	}
 }
 
 // handleKeyboardEvent handles the switch keys in the manager and forwards all other keys to the selected session.

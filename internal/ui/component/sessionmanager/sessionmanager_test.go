@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafviktor/goto/internal/constant"
+	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/component/session"
 	"github.com/grafviktor/goto/internal/ui/keybindings"
@@ -23,7 +24,7 @@ import (
 func newManagerWithSession(t *testing.T) *Model {
 	t.Helper()
 
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "title", "mock status")
 	require.True(t, manager.HasSessions())
@@ -35,7 +36,7 @@ func newManagerWithSession(t *testing.T) *Model {
 // Scenario: create a manager, call every method without adding a session.
 // Expected: nothing panics, the view is empty, there is no selected session.
 func TestModel_Empty(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
 	require.False(t, manager.HasSessions())
 	require.Nil(t, manager.Selected())
@@ -93,7 +94,7 @@ func TestModel_AddSession_KeepsExistingSession(t *testing.T) {
 // Scenario: add two sessions with the same title and command.
 // Expected: the sessions are different, each keeps its own status line.
 func TestModel_AddSession_SameHostTwice(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 
 	first := addSession(t, manager, "host", "first status")
@@ -108,7 +109,7 @@ func TestModel_AddSession_SameHostTwice(t *testing.T) {
 // Scenario: add a session with an executable which does not exist.
 // Expected: the returned command produces the SSH connect process error, the list is empty.
 func TestModel_AddSession_Error(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
 	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "no_such_binary", "test")
 
@@ -125,7 +126,7 @@ func TestModel_AddSession_Error(t *testing.T) {
 // Scenario: add a session with ProcessTypeSSHCopyID and an executable which does not exist.
 // Expected: the returned error message has ProcessTypeSSHCopyID.
 func TestModel_AddSession_Error_ReportsProcessType(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
 	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHCopyID, "title", "no_such_binary", "test")
 
@@ -196,7 +197,7 @@ func TestModel_View_TopRow(t *testing.T) {
 // Scenario: add a session with a title which is wider than the window, then make the window narrower.
 // Expected: the view height does not change and the top row is not wider than the window.
 func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 10)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
@@ -281,7 +282,7 @@ func TestModel_View_CursorShift(t *testing.T) {
 func newManagerWithOutput(t *testing.T) *Model {
 	t.Helper()
 
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sh", "-c", "printf 'AAA\\nBBB\\nCCC\\n'; sleep 30")
 
@@ -376,7 +377,7 @@ func stripANSI(text string) string {
 // Scenario: add three sessions with different titles.
 // Expected: the first line contains all titles in the start order, the view height is not changed.
 func TestModel_View_TopRow_AllTitles(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "status")
 	addSession(t, manager, "beta", "status")
@@ -396,7 +397,7 @@ func TestModel_View_TopRow_AllTitles(t *testing.T) {
 // Scenario: add two sessions, so the second one is selected.
 // Expected: the rendered titles differ in style, the same text rendered without a selection is plain.
 func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "status")
 	addSession(t, manager, "beta", "status")
@@ -412,7 +413,7 @@ func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 // Scenario: add two sessions which echo the input, type "x" and look at the sessions.
 // Expected: the character is shown by the second (selected) session only.
 func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "cat")
 	first := manager.Selected()
@@ -449,7 +450,7 @@ func waitForText(t *testing.T, s *session.Model, cmd tea.Cmd, text string) {
 // Scenario: add two sessions, the second one is selected, drag the pointer over the first line of the terminal.
 // Expected: the Y coordinate is shifted by the top row, the selected session reports the selection.
 func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	// The first session prints nothing, so a selection routed to it would be empty.
 	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "sleep", "30")
@@ -468,7 +469,7 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 // Scenario: add two sessions and send a smaller window size.
 // Expected: the background session is resized as well, without the top row and the status line.
 func TestModel_Update_WindowSizeReachesAllSessions(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	addSession(t, manager, "second", "status")
@@ -484,7 +485,7 @@ func TestModel_Update_WindowSizeReachesAllSessions(t *testing.T) {
 // Scenario: add two sessions and compare the manager cursor with the cursor of the selected session.
 // Expected: the Y position is greater by the top row height, X is the same.
 func TestModel_View_CursorShift_SeveralSessions(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "first", "status")
 	addSession(t, manager, "second", "status")
@@ -511,7 +512,7 @@ func closeSession(manager *Model, s *session.Model) tea.Cmd {
 // Expected: the previous session is selected after the last one ends, the new first one is selected after
 // the first one ends, the outcome message is returned each time, the list is empty after the last one ends.
 func TestModel_Update_SessionClosed_SelectedSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	second := addSession(t, manager, "second", "status")
@@ -535,7 +536,7 @@ func TestModel_Update_SessionClosed_SelectedSession(t *testing.T) {
 // Scenario: add two sessions, then end the first (background) session.
 // Expected: the selected session does not change, its title stays in the top row, the closed title is removed.
 func TestModel_Update_SessionClosed_BackgroundSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "alpha", "status")
 	addSession(t, manager, "beta", "status")
@@ -553,7 +554,7 @@ func TestModel_Update_SessionClosed_BackgroundSession(t *testing.T) {
 // Scenario: end a session, then deliver the closed message for the same session again.
 // Expected: the second message produces no command and does not change the list.
 func TestModel_Update_SessionClosed_UnknownSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	addSession(t, manager, "second", "status")
@@ -575,7 +576,7 @@ func topRowOf(manager *Model) string {
 // Expected: the top row is one line of exactly the window width, the titles are shortened with an ellipsis,
 // the selected title is still recognisable by its beginning, the view keeps the window height.
 func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "alpha-"+strings.Repeat("a", 40), "sleep", "30")
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "beta-"+strings.Repeat("b", 40), "sleep", "30")
@@ -597,7 +598,7 @@ func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 // Scenario: add two sessions with short titles to a wide window.
 // Expected: both titles are shown in full, no ellipsis.
 func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "status")
 	addSession(t, manager, "beta", "status")
@@ -614,7 +615,7 @@ func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 // make the window so narrow that the tab frames do not fit.
 // Expected: in both cases the top row is one line of exactly the window width and the view keeps the window height.
 func TestModel_View_TopRow_ManySessions(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	for i := range 12 {
 		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, "session number "+strings.Repeat("x", i), "sleep", "30")
@@ -637,7 +638,7 @@ func TestModel_View_TopRow_ManySessions(t *testing.T) {
 // 3) makes the window narrower; 4) two sessions end.
 // Expected after each step: the top row is one line of the window width, the view height equals the window height.
 func TestModel_View_TopRow_HeightStaysSame(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
 	first := addSession(t, manager, longTitle, "status")
@@ -666,7 +667,7 @@ func TestModel_View_TopRow_HeightStaysSame(t *testing.T) {
 // Scenario: add two sessions with long titles to a narrow window, check the cursor shift and drag over the first line.
 // Expected: the cursor is one line lower than in the session, the selection covers the first terminal line.
 func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
 	manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
@@ -696,7 +697,7 @@ var (
 // 3) presses ctrl+pgdown again; 4) presses ctrl+pgup; 5) presses ctrl+pgup twice.
 // Expected: 2) the first session (wrap-around); 3) the second; 4) the first; 5) the last one (wrap-around), then the second.
 func TestModel_Update_SwitchSessionWithKeys(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	second := addSession(t, manager, "second", "status")
@@ -739,7 +740,7 @@ func TestModel_Update_SwitchSessionWithKeys_CustomKeybindings(t *testing.T) {
 		keybindings.Set(keybindings.Default())
 	})
 
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	second := addSession(t, manager, "second", "status")
@@ -772,7 +773,7 @@ func TestModel_Update_SwitchSessionWithKeys_CustomKeybindings(t *testing.T) {
 // User steps: 1) the user opens two sessions, the second one is selected; 2) presses ctrl+pgdown.
 // Expected: 1) the second title is highlighted; 2) the first title is highlighted, the second is not.
 func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "status")
 	addSession(t, manager, "beta", "status")
@@ -791,7 +792,7 @@ func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 // 2) presses ctrl+pgup; 3) presses ctrl+pgdown.
 // Expected: 1) BBB is shown; 2) AAA is shown, BBB is not; 3) BBB is shown again, AAA is not.
 func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "sh", "-c", "printf 'AAA\\n'; sleep 30")
 	manager.Selected().SetStatus("status-first")
@@ -819,7 +820,7 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 // User steps: 1) the user opens two sessions; 2) presses ctrl+pgup to select the first one; 3) types "x".
 // Expected: the first session shows "x" and no escape sequence of the switch key, the second one shows nothing.
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "cat")
 	first := manager.Selected()
@@ -854,7 +855,7 @@ func TestModel_Update_SwitchSessionWithKeys_OneSession(t *testing.T) {
 // Scenario: send ctrl+pgdown and ctrl+pgup to an empty manager.
 // Expected: nothing panics, the manager stays empty.
 func TestModel_Update_SwitchSessionWithKeys_NoSessions(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
 	require.NotPanics(t, func() {
 		manager.Update(ctrlPgDown)
@@ -876,7 +877,7 @@ func clickTopRow(manager *Model, x int) tea.Cmd {
 // Expected: 2) the first session is selected; 3) the second one is selected; 4) the second one stays selected.
 // No click returns a command, because nothing is sent to a session.
 func TestModel_Update_ClickTitle(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "alpha", "status")
 	second := addSession(t, manager, "beta", "status")
@@ -904,7 +905,7 @@ func TestModel_Update_ClickTitle(t *testing.T) {
 // the tabs; 3) clicks on the last column of the window; 4) clicks outside of the window.
 // Expected: the second session stays selected after each click.
 func TestModel_Update_ClickTopRow_EmptyArea(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "status")
 	second := addSession(t, manager, "beta", "status")
@@ -920,7 +921,7 @@ func TestModel_Update_ClickTopRow_EmptyArea(t *testing.T) {
 // one with the right button; 3) scrolls the wheel over the title of the first one.
 // Expected: the second session stays selected.
 func TestModel_Update_ClickTitle_OnlyLeftButton(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "status")
 	second := addSession(t, manager, "beta", "status")
@@ -937,7 +938,7 @@ func TestModel_Update_ClickTitle_OnlyLeftButton(t *testing.T) {
 // second tab; 3) clicks on the first tab; 4) clicks on the last column of the third tab.
 // Expected: 2) the second session is selected; 3) the first one; 4) the third one.
 func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
 	var sessions []*session.Model
@@ -963,7 +964,7 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 // so only the first tab is visible; 3) clicks on the visible tab; 4) clicks outside of the window.
 // Expected: 3) the first session is selected; 4) the selection does not change.
 func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	var sessions []*session.Model
 	for range 12 {
@@ -985,7 +986,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 // 3) drags the pointer over the first line of the terminal.
 // Expected: 2) no selection is made, the first session is shown; 3) the selected text is AAA.
 func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "alpha", "sh", "-c", "printf 'AAA\\n'; sleep 30")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
@@ -1011,7 +1012,7 @@ func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 // Expected: after the middle one ends, the previous (first) session is selected; after the first one ends,
 // the new first session (the former third one) is selected. The selected session is focused: it shows the cursor.
 func TestModel_Update_SessionClosed_FirstAndMiddleSession(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	second := addSession(t, manager, "second", "status")
@@ -1043,7 +1044,7 @@ func TestModel_Update_SessionClosed_FirstAndMiddleSession(t *testing.T) {
 // 2) the second session stays open with "Press any key to close" in its status line and no command is returned;
 // 3) the second session is removed, the first one is selected, and RunProcessSuccess is returned.
 func TestModel_Update_SessionClosed_Error(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	second := addSession(t, manager, "second", "status")
@@ -1079,7 +1080,7 @@ func TestModel_Update_SessionClosed_Error(t *testing.T) {
 // Expected: the shell ends, the terminal-closed message removes it, the first session is selected and the
 // returned command reports the success.
 func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
 	shellCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "shell", "sh")
@@ -1128,7 +1129,7 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 // Expected: 1) the last line shows the status text and the hint, the border is above it; 2) the status text of
 // the second session; 3) the status text of the first one. The view always has the height of the window.
 func TestModel_View_StatusLine(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	assertStatus := func(expected, notExpected string) {
 		t.Helper()
@@ -1172,7 +1173,7 @@ func TestModel_View_StatusLine_Heights(t *testing.T) {
 // Scenario: add a session with a status text which is wider than the window, then shrink the window.
 // Expected: the view height equals the window height, and the status line ends with "…" without exceeding the window width.
 func TestModel_View_StatusLine_LongText(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longStatus := "Group: " + strings.Repeat("g", 100)
 
@@ -1209,7 +1210,7 @@ func TestModel_Update_MouseOnStatusLine(t *testing.T) {
 // line (the screen line 21, because the top row takes the line 0); the user drags the pointer over it.
 // Expected: the text is selected, because the last terminal line is not covered by the status line.
 func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	script := "i=0; while [ $i -lt 20 ]; do echo; i=$((i+1)); done; printf 'LAST'; sleep 30"
 	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sh", "-c", script)
@@ -1235,7 +1236,7 @@ func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 // 3) the session is removed and RunProcessSuccess with ProcessTypeSSHCopyID is returned.
 func TestModel_Update_SSHCopyID_WaitForAnyKey(t *testing.T) {
 	for _, exitCode := range []int{0, 1} {
-		manager := New(&mocklogger.Logger{})
+		manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 		t.Cleanup(manager.CloseAll)
 		manager.AddSession(80, 24, constant.ProcessTypeSSHCopyID, "copy", "hostname")
 
@@ -1326,7 +1327,7 @@ func TestModel_Update_TextSelected_UnknownSession(t *testing.T) {
 // Expected: after steps 2, 3 and 4 the status line shows the notice (with the status text of the selected
 // session); after step 5 the hint is shown.
 func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
-	manager := New(&mocklogger.Logger{})
+	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	addSession(t, manager, "alpha", "first status")
 	addSession(t, manager, "beta", "second status")
@@ -1350,6 +1351,22 @@ func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
 	status = statusLineOf(manager)
 	require.Contains(t, status, manager.defaultNotice)
 	require.NotContains(t, status, "copied to clipboard")
+}
+
+// In this test we check that clicking a tab in the top row is ignored when mouse is disabled.
+// Scenario: mouse is disabled in app state, two sessions are open ("beta" is selected),
+// and the user clicks on "alpha" in the top row.
+// Expected: the click is ignored and "beta" remains selected.
+func TestModel_Update_TopRowClick_MouseDisabled(t *testing.T) {
+	manager := New(&state.State{MouseEnabled: false}, &mocklogger.Logger{})
+	t.Cleanup(manager.CloseAll)
+	addSession(t, manager, "alpha", "first status")
+	addSession(t, manager, "beta", "second status")
+	require.Equal(t, "beta", manager.Selected().Title())
+
+	clickTopRow(manager, strings.Index(topRowOf(manager), "alpha"))
+
+	require.Equal(t, "beta", manager.Selected().Title())
 }
 
 // In this test we check that status messages (clipboard copy notice and awaiting-close prompt)

@@ -53,7 +53,7 @@ func New(
 
 	return Model{
 		sidebar:     &sidebarModel,
-		sessions:    sessionmanager.New(log),
+		sessions:    sessionmanager.New(appState, log),
 		appState:    appState,
 		logger:      log,
 		keybindings: keybindings.Get(),
