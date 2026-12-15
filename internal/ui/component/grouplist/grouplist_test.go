@@ -297,13 +297,15 @@ func TestLoadItems(t *testing.T) {
 func Test_handleMouseMsg(t *testing.T) {
 	mouseMsg := tea.MouseClickMsg{
 		Button: tea.MouseLeft,
-		// A hack - we must simulate a click below hostlist header. I just know that header's height is 4.
+		// A hack - we must simulate a click below hostlist header.
+		// I just know that header's height is 4, so we click under it.
 		Y: 5,
 	}
 
 	var model *Model
 	beforeEach := func() {
 		model = newMockModel(false)
+		model.SetHeight(10)
 		model.loadItems()
 	}
 
@@ -325,7 +327,7 @@ func Test_handleMouseMsg(t *testing.T) {
 	t.Run("Finally grouplist receives left mouse click and returns some tea.Cmd", func(t *testing.T) {
 		beforeEach()
 		cmd := model.handleMouseMsg(mouseMsg)
-		require.NotNil(t, cmd) // Failing because there is no visible items in the list. Requires debugging.
+		require.NotNil(t, cmd)
 	})
 }
 
