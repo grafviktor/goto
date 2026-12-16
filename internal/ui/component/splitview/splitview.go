@@ -48,7 +48,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 	switch msg := msg.(type) {
-	case tea.KeyMsg, tea.MouseMsg:
+	case tea.KeyMsg, tea.MouseMsg, tea.PasteMsg:
 		m.left, cmd = m.left.Update(msg)
 		cmds = append(cmds, cmd)
 	case tea.WindowSizeMsg:

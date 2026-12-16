@@ -119,7 +119,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case message.RunProcessErrorOccurred:
 		m.logger.Debug("[UI] Handle process error message. Process: %v", msg.ProcessType)
 		return m, m.handleProcessError(msg)
-	case tea.KeyPressMsg, tea.MouseMsg:
+	case tea.KeyPressMsg, tea.MouseMsg, tea.PasteMsg:
 		return m.handleInputEvent(msg)
 	case message.ExitWithError:
 		m.logger.Debug("[UI] Quit application with error")

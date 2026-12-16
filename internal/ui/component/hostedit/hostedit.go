@@ -225,6 +225,9 @@ func (m *EditModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		cmd = m.handleKeyboardEvent(msg)
 		m.viewport.SetContent(m.inputsView())
+	case tea.PasteMsg:
+		cmd = m.handlePaste(msg)
+		m.viewport.SetContent(m.inputsView())
 	case tea.MouseMsg:
 		cmd = m.handleMouseMsg(msg)
 		m.viewport.SetContent(m.inputsView())
@@ -256,6 +259,21 @@ func (m *EditModel) View() tea.View {
 	viewPortContent := m.viewport.View()
 	viewContent := fmt.Sprintf("%s\n%s\n%s", m.headerView(), viewPortContent, m.helpView())
 	return tea.NewView(viewContent)
+}
+
+func (m *EditModel) handlePaste(msg tea.PasteMsg) tea.Cmd {
+	if m.host.IsReadOnly() {
+		m.logger.Debug("[UI] Received a paste event. Cannot modify a readonly host.")
+		return m.displayNotificationMsg("host loaded from SSH config is readonly")
+	}
+
+	m.title = defaultTitle
+	cmd := m.focusedInputProcessKeyEvent(msg)
+	if m.focusedInput == inputAddress || m.focusedInput == inputTitle {
+		m.updateInputFields()
+	}
+
+	return cmd
 }
 
 func (m *EditModel) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {

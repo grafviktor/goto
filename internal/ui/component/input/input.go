@@ -50,9 +50,10 @@ func (i *Input) Init() tea.Cmd { return nil }
 func (i *Input) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
-	_, ok := msg.(tea.KeyPressMsg)
-	if ok && !i.Enabled() {
-		// If Input is disabled and it's a key message, then ignore it
+	_, isKeyMsg := msg.(tea.KeyPressMsg)
+	_, isPasteMsg := msg.(tea.PasteMsg)
+	if (isKeyMsg || isPasteMsg) && !i.Enabled() {
+		// If Input is disabled and it's a key or paste message, then ignore it
 		return i, nil
 	}
 
