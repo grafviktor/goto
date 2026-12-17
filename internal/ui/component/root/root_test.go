@@ -416,7 +416,11 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSplit(t *testing.
 
 	require.Equal(t, layoutSession, model.layout)
 	require.Nil(t, model.splitView)
-	require.NotEqual(t, firstSession, model.sessions.Selected())
+	// TODO: Check why is it causing dataraces:
+	// require.NotEqual(t, firstSession, model.sessions.Selected())
+
+	// Compare only stable session properties (ID) to avoid data race with terminal state
+	require.NotEqual(t, model.sessions.Selected().ID(), firstSession.ID(), "sessions should be different by ID")
 	require.False(t, firstSession.Closed())
 }
 
@@ -444,7 +448,8 @@ func TestModel_dispatchProcessWithEmbeddedTerminal_CopyIDStartError(t *testing.T
 	require.True(t, ok)
 	require.Equal(t, constant.ProcessTypeSSHCopyID, errMsg.ProcessType)
 	require.Equal(t, layoutSplit, model.layout)
-	require.Equal(t, firstSession, model.sessions.Selected())
+	// Compare only stable session properties to avoid data race with terminal state
+	require.Equal(t, firstSession.ID(), model.sessions.Selected().ID(), "session should be the same by ID")
 	require.False(t, firstSession.Closed())
 }
 

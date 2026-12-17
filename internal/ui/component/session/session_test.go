@@ -42,7 +42,14 @@ func TestUpdate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, _ := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
+			m, err := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
+			require.NoError(t, err)
+
+			if msg, ok := tt.sentMessage.(termview.ClosedMsg); ok {
+				msg.ID = m.ID()
+				tt.sentMessage = msg
+			}
+
 			_, cmd := m.Update(tt.sentMessage)
 			var msgs []tea.Msg
 			testutils.CmdToMessage(cmd, &msgs)
@@ -50,6 +57,8 @@ func TestUpdate(t *testing.T) {
 			if tt.expectedMessage == nil {
 				require.Nil(t, msgs)
 			} else {
+				// Ensure there's at least one message to compare
+				require.Greater(t, len(msgs), 0, "expected message should exist")
 				require.IsType(t, tt.expectedMessage, msgs[0])
 			}
 		})
