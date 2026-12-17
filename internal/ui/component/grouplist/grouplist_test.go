@@ -351,7 +351,7 @@ func Test_focusItem(t *testing.T) {
 
 	t.Run("Click above the first item must be ignored", func(t *testing.T) {
 		beforeEach()
-		cmd := model.focusItem(4) // Click above the first item, assuming header height is 4.
+		cmd := model.focusItem(3) // Click above the first item, assuming header height is 3.
 		require.Nil(t, cmd)
 	})
 
@@ -359,8 +359,8 @@ func Test_focusItem(t *testing.T) {
 		beforeEach()
 		assert.Equal(t, 0, model.Index())
 
-		// Assuming header height is 4. Click on the second item (index=1).
-		cmd := model.focusItem(6)
+		// Assuming header height is 3. Click on the second item (index=1).
+		cmd := model.focusItem(5)
 		require.True(t, model.waitForSecondClick)
 		require.Equal(t, 1, model.Index()) // The second item should be selected.
 		require.Equal(t, "msgSecondClickTimeOut", reflect.TypeOf(cmd()).Name())
@@ -370,7 +370,7 @@ func Test_focusItem(t *testing.T) {
 		beforeEach()
 		model.waitForSecondClick = true
 
-		cmd := model.focusItem(5)
+		cmd := model.focusItem(4)
 		var msgs []tea.Msg
 		testutils.CmdToMessage(cmd, &msgs)
 		var msgNames []string
@@ -439,22 +439,22 @@ func Test_itemAt(t *testing.T) {
 	}{
 		{
 			name:           "Click above the first item must return negative index",
-			mousePositionY: 4,
+			mousePositionY: 3,
 			want:           -1,
 		},
 		{
 			name:           "Click on the first item must return index 0",
-			mousePositionY: 5,
+			mousePositionY: 4,
 			want:           0,
 		},
 		{
 			name:           "Click on the second item must return index 1",
-			mousePositionY: 6,
+			mousePositionY: 5,
 			want:           1,
 		},
 		{
 			name:           "Click below the last item must return negative index",
-			mousePositionY: 9,
+			mousePositionY: 8,
 			want:           -1,
 		},
 	}
