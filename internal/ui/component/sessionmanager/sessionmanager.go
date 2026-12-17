@@ -334,7 +334,12 @@ func (m *Model) topRowHeight() int {
 
 // AddSession creates a session, adds it to the end of the list, selects and focuses it.
 // The sessions which are already in the list keep running in the background.
-func (m *Model) AddSession(width, height int, processType constant.ProcessType, title string, commandAndArgs ...string) tea.Cmd {
+func (m *Model) AddSession(
+	width, height int,
+	processType constant.ProcessType,
+	title string,
+	commandAndArgs ...string,
+) tea.Cmd {
 	m.width = width
 	m.height = height
 	topRowHeight := m.topRowHeight()

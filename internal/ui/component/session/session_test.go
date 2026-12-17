@@ -58,7 +58,7 @@ func TestUpdate(t *testing.T) {
 				require.Nil(t, msgs)
 			} else {
 				// Ensure there's at least one message to compare
-				require.Greater(t, len(msgs), 0, "expected message should exist")
+				require.NotEmpty(t, msgs, "expected message should exist")
 				require.IsType(t, tt.expectedMessage, msgs[0])
 			}
 		})
@@ -152,7 +152,12 @@ func TestHandleSessionClose_ReportsProcessType(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, constant.ProcessTypeSSHCopyID, successMsg.ProcessType)
 
-	errorResult := m.handleSessionClose(termview.ClosedMsg{ProcessError: errors.New("mock error"), ProcessExitCode: 1})()
+	errorResult := m.handleSessionClose(
+		termview.ClosedMsg{
+			ProcessError:    errors.New("mock error"),
+			ProcessExitCode: 1,
+		},
+	)()
 	errorMsg, ok := errorResult.(message.RunProcessErrorOccurred)
 	require.True(t, ok)
 	require.Equal(t, constant.ProcessTypeSSHCopyID, errorMsg.ProcessType)

@@ -50,7 +50,7 @@ func Test_Load_CreatesDefaultFileWhenAbsent(t *testing.T) {
 	content, readErr := os.ReadFile(filePath)
 	require.NoError(t, readErr)
 	expectedYAML := "keybindings:\n  session_next_tab: ctrl+pgdown\n  session_previous_tab: ctrl+pgup\n  session_toggle_sidebar: ctrl+b\n"
-	require.Equal(t, expectedYAML, string(content))
+	require.YAMLEq(t, expectedYAML, string(content))
 	require.Equal(t, Default(), Get())
 }
 

@@ -21,8 +21,8 @@ import (
 	"github.com/grafviktor/goto/internal/model/sshconfig"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
-	uiutils "github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/component/input"
+	uiutils "github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )

@@ -26,6 +26,7 @@ func FixHelpModelWidth(h *help.Model, keys help.KeyMap, maxWidth int) {
 	}
 }
 
+// FixListTitleStyleBug replaces the ANSI reset and leading spaces with styled spaces.
 // bubbles/list.titleView() appends "  " + statusMessage right after the title's ANSI reset
 // sequence, so those spaces lose the title bar background. Replace the reset and the two
 // spaces with background-styled spaces.

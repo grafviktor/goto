@@ -1,4 +1,4 @@
-// Package ui - contains UI iteraction code.
+// Package root is the root UI package.
 package root
 
 import (

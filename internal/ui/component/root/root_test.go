@@ -769,7 +769,14 @@ func newMockModelWithSession(t *testing.T) *Model {
 
 	// AddSession initialises the session, which starts the goroutine that forwards the key presses
 	// to the process. Without it, sending a key blocks.
-	_ = model.sessions.AddSession(appState.Width, appState.Height, constant.ProcessTypeSSHConnect, "mock title", "sleep", "30")
+	_ = model.sessions.AddSession(
+		appState.Width,
+		appState.Height,
+		constant.ProcessTypeSSHConnect,
+		"mock title",
+		"sleep",
+		"30",
+	)
 	model.sessions.Selected().SetStatus("mock session status")
 	require.True(t, model.sessions.HasSessions())
 	model.layout = layoutSession

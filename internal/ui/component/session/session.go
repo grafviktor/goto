@@ -27,7 +27,12 @@ type Model struct {
 	logger         iLogger
 }
 
-func New(initialWidth, initialHeight int, processType constant.ProcessType, log iLogger, commandAndArgs ...string) (Model, error) {
+func New(
+	initialWidth, initialHeight int,
+	processType constant.ProcessType,
+	log iLogger,
+	commandAndArgs ...string,
+) (Model, error) {
 	// Keep stderr on the terminal screen so both ssh and ssh-copy-id errors remain visible in the session.
 	term, err := termview.New(
 		termview.WithCommand(commandAndArgs[0], commandAndArgs[1:]...),
