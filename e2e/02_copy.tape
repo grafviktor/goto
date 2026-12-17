@@ -17,3 +17,4 @@ Ctrl+S
 Sleep 100ms
 Type "c"
 Type "q"
+Type "y"

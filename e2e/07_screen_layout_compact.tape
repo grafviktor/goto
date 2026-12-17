@@ -18,3 +18,4 @@ Sleep 100ms
 Type "v"
 Type "v"
 Type "q"
+Type "y"

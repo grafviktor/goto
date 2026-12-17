@@ -52,3 +52,4 @@ Down
 Down
 
 Type "q"
+Type "y"
