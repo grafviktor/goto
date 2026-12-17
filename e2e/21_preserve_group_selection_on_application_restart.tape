@@ -14,3 +14,4 @@ Sleep 100ms
 
 # Now quit the application. In the expected state file selected group name should be "group 1".
 Type "q"
+Type "y"
