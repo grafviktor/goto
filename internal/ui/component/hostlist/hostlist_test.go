@@ -1201,7 +1201,7 @@ func Test_handleMouseMsg(t *testing.T) {
 func Test_focusItem(t *testing.T) {
 	var model *Model
 	itemHeight := 3
-	headerHeight := 5
+	headerHeight := 4
 	beforeEach := func() {
 		model = newMockModel(false)
 		model.SetHeight(15) // Required to display more than one item on the first page
@@ -1225,7 +1225,7 @@ func Test_focusItem(t *testing.T) {
 
 	t.Run("Click above the first item must be ignored", func(t *testing.T) {
 		beforeEach()
-		cmd := model.focusItem(4) // Click above the first item, assuming header height is 4.
+		cmd := model.focusItem(3) // Click above the first item, assuming header height is 4.
 		require.Nil(t, cmd)
 	})
 
@@ -1363,14 +1363,14 @@ func Test_itemAt(t *testing.T) {
 		model.SetHeight(15) // Required to display more than one item on the first page.
 	}
 
-	// Header offset is 4. The list has 3 items loaded from the database. In compact mode, each item has a height of 1.
+	// Header offset is 3. The list has 3 items loaded from the database. In compact mode, each item has a height of 1.
 	// Therefore, the host range is from 5 to 7. If click is below 5, it should return -1. If click is above 7, it should also return -1.
 	t.Run("In compact mode", func(t *testing.T) {
 		t.Run("Click above the first item must return negative index", func(t *testing.T) {
 			beforeEach()
 			model.onToggleLayout()
 			require.Equal(t, constant.ScreenLayoutCompact, model.appState.ScreenLayout)
-			index := model.itemAt(4)
+			index := model.itemAt(3)
 			require.Equal(t, -1, index)
 		})
 
@@ -1378,7 +1378,7 @@ func Test_itemAt(t *testing.T) {
 			beforeEach()
 			model.onToggleLayout()
 			require.Equal(t, constant.ScreenLayoutCompact, model.appState.ScreenLayout)
-			index := model.itemAt(5)
+			index := model.itemAt(4)
 			require.Equal(t, 0, index)
 		})
 
@@ -1386,7 +1386,7 @@ func Test_itemAt(t *testing.T) {
 			beforeEach()
 			model.onToggleLayout()
 			require.Equal(t, constant.ScreenLayoutCompact, model.appState.ScreenLayout)
-			index := model.itemAt(6)
+			index := model.itemAt(5)
 			require.Equal(t, 1, index)
 		})
 
@@ -1399,30 +1399,30 @@ func Test_itemAt(t *testing.T) {
 		})
 	})
 
-	// Header offset is 4. The list has 3 items loaded from the database. In default mode, each item has a height of 3.
-	// Therefore, the host range is from 5 to 13. If click is below 5, it should return -1. If click is above 13, it should also return -1.
+	// Header offset is 3. The list has 3 items loaded from the database. In default mode, each item has a height of 3.
+	// Therefore, the host range is from 4 to 13. If click is below 4, it should return -1. If click is above 13, it should also return -1.
 	t.Run("In default mode", func(t *testing.T) {
 		t.Run("Click above the first item must return negative index", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(4)
+			index := model.itemAt(3)
 			require.Equal(t, -1, index)
 		})
 
 		t.Run("Click on the first item must return index 0", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(5)
+			index := model.itemAt(4)
 			require.Equal(t, 0, index)
 		})
 
 		t.Run("Click on the second item must return index 1", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(8)
+			index := model.itemAt(7)
 			require.Equal(t, 1, index)
 		})
 
 		t.Run("Click below the last item must return negative index", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(14)
+			index := model.itemAt(13)
 			require.Equal(t, -1, index)
 		})
 	})
