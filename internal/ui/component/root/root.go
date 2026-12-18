@@ -1,4 +1,4 @@
-// Package root is the root UI package.
+// Package root contains parent UI component.
 package root
 
 import (

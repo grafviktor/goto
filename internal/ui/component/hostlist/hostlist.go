@@ -219,31 +219,9 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 
 	switch {
 	case m.SettingFilter():
-		m.logger.Debug("[UI] Process key message when in filter mode")
-		// If filter is enabled, we should not handle any keyboard messages,
-		// as it should be done by filter component.
-		if key.Matches(msg, m.KeyMap.AcceptWhileFiltering) {
-			// When user presses enter key while in filter mode, we should load SSH config.
-			m.logger.Debug("[UI] Focus item while in filter mode")
-			return tea.Sequence(m.updateChildModel(msg), m.onFocusChanged())
-		} else if key.Matches(msg, m.KeyMap.CancelWhileFiltering) {
-			// When user presses Escape key while in filter mode without accepting filter results.
-			// Be aware that focus will be set to the first item from the search results, though we haven't
-			// selected it explicitly.
-			m.logger.Debug("[UI] Clear and exit filter mode")
-
-			if hostItem, ok := m.SelectedItem().(ListItemHost); ok {
-				selectedID := hostItem.ID
-				return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
-			}
-		}
-		m.logger.Debug("[UI] The host filter handles key %q.", msg.String())
-		return m.updateChildModel(msg)
+		return m.handleFilterModeKeyEvent(msg)
 	case key.Matches(msg, m.Model.KeyMap.ClearFilter):
-		// When user clears the host filter, child model resets the focus. Explicitly set focus on previously selected item.
-		selectedID := m.SelectedItem().(ListItemHost).ID //nolint:errcheck // SelectedItem always returns ListItemHost
-		m.logger.Debug("[UI] Clear the filter and restore focus to host id %d.", selectedID)
-		return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
+		return m.handleClearFilterKey()
 	case m.mode != modeDefault:
 		// Handle key event when some mode is enabled. For instance "removeMode".
 		m.logger.Debug("[UI] Handle key %q in %s mode.", msg.String(), m.mode)
@@ -273,17 +251,52 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 		m.logger.Debug("[UI] Toggle the host list layout.")
 		return m.onToggleLayout()
 	case msg.Key().Code == tea.KeyEsc:
-		m.logger.Debug("[UI] Receive Escape key. Ask user for confirmation to close the app.")
-		m.enterCloseAppMode()
-		return nil
+		return m.handleCloseAppKey(msg)
 	case msg.Keystroke() == "q":
-		m.logger.Debug("[UI] Receive Q key. Ask user for confirmation to close the app.")
-		m.enterCloseAppMode()
-		return nil
+		return m.handleCloseAppKey(msg)
 	default:
 		cmd := m.updateChildModel(msg)
 		return tea.Sequence(cmd, m.onFocusChanged())
 	}
+}
+
+// handleFilterModeKeyEvent handles keyboard events when in filter mode.
+func (m *Model) handleFilterModeKeyEvent(msg tea.KeyPressMsg) tea.Cmd {
+	m.logger.Debug("[UI] Process key message when in filter mode")
+	// If filter is enabled, we should not handle any keyboard messages,
+	// as it should be done by filter component.
+	if key.Matches(msg, m.KeyMap.AcceptWhileFiltering) {
+		// When user presses enter key while in filter mode, we should load SSH config.
+		m.logger.Debug("[UI] Focus item while in filter mode")
+		return tea.Sequence(m.updateChildModel(msg), m.onFocusChanged())
+	} else if key.Matches(msg, m.KeyMap.CancelWhileFiltering) {
+		// When user presses Escape key while in filter mode without accepting filter results.
+		// Be aware that focus will be set to the first item from the search results, though we haven't
+		// selected it explicitly.
+		m.logger.Debug("[UI] Clear and exit filter mode")
+
+		if hostItem, ok := m.SelectedItem().(ListItemHost); ok {
+			selectedID := hostItem.ID
+			return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
+		}
+	}
+	m.logger.Debug("[UI] The host filter handles key %q.", msg.String())
+	return m.updateChildModel(msg)
+}
+
+// handleClearFilterKey handles the ClearFilter key event.
+func (m *Model) handleClearFilterKey() tea.Cmd {
+	// When user clears the host filter, child model resets the focus. Explicitly set focus on previously selected item.
+	selectedID := m.SelectedItem().(ListItemHost).ID //nolint:errcheck // SelectedItem always returns ListItemHost
+	m.logger.Debug("[UI] Clear the filter and restore focus to host id %d.", selectedID)
+	return tea.Sequence(m.updateChildModel(nil), m.selectHostByID(selectedID))
+}
+
+// handleCloseAppKey handles the Escape and 'q' key events for closing the app.
+func (m *Model) handleCloseAppKey(keyMsg tea.KeyPressMsg) tea.Cmd {
+	m.logger.Debug("[UI] Receive %s key. Ask user for confirmation to close the app.", keyMsg.Key().String())
+	m.enterCloseAppMode()
+	return nil
 }
 
 func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
