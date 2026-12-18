@@ -35,3 +35,4 @@ Ctrl+S
 # Should always give some time when save a host
 Sleep 100ms
 Type "q"
+Type "y"

@@ -27,6 +27,26 @@ func TestInput_Update_KeyMsg(t *testing.T) {
 	require.Empty(t, model.Value())
 }
 
+func TestInput_Update_PasteMsg(t *testing.T) {
+	// In this test we check that the input accepts pasted text when enabled and ignores it when disabled.
+	// Steps:
+	// 1) Paste text into the enabled input;
+	// 2) Disable the input and paste text again.
+	// Expected:
+	// 1) The enabled input contains the pasted text;
+	// 2) The disabled input keeps its value unchanged.
+	model := New()
+	model.Focus()
+
+	model.Update(tea.PasteMsg{Content: "pasted"})
+	require.Equal(t, "pasted", model.Value())
+
+	model.SetValue("")
+	model.SetEnabled(false)
+	model.Update(tea.PasteMsg{Content: "ignored"})
+	require.Empty(t, model.Value())
+}
+
 func TestInput_Display_Tooltip(t *testing.T) {
 	// Test that the input component displays a tooltip only when the tooltip is enabled
 

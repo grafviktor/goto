@@ -17,6 +17,7 @@ import (
 	"github.com/grafviktor/goto/internal/model/host"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/message"
 )
 
@@ -27,6 +28,10 @@ type iLogger interface {
 }
 
 const (
+	modeCloseApp             = "closeApp"
+	modeDefault              = ""
+	defaultListTitle         = "select group"
+	closeAppTitle            = "close app? (y/N)"
 	noGroupSelected          = "~ all ~"
 	timeToWaitForSecondClick = 500 * time.Millisecond
 )
@@ -41,6 +46,8 @@ type Model struct {
 	logger           iLogger
 	styles           styles
 	additionalKeyMap *keyMap
+	// mode is modeCloseApp when the model waits for the user to confirm the application exit.
+	mode string
 	// For handling double click
 	waitForSecondClick bool
 }
@@ -67,6 +74,8 @@ func New(_ context.Context, repo storage.HostStorage, appState *state.State, log
 
 	// Setup model styles.
 	model.Styles = styles.list
+	model.Styles.Title = styles.selectedTitle
+	model.Styles.HelpStyle = styles.footer
 	model.Paginator.ActiveDot = styles.paginatorActiveDot
 	model.Paginator.InactiveDot = styles.paginatorInactiveDot
 	model.Help.Styles = styles.help
@@ -79,7 +88,7 @@ func New(_ context.Context, repo storage.HostStorage, appState *state.State, log
 		styles:   styles,
 	}
 
-	m.Title = "select group"
+	m.Title = defaultListTitle
 
 	m.additionalKeyMap = newKeyMap()
 	m.AdditionalShortHelpKeys = m.additionalKeyMap.ShortHelp
@@ -100,12 +109,25 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		h, v := m.styles.componentMargins.GetFrameSize()
 		m.SetSize(msg.Width-h, msg.Height-v)
+		m.limitHelpWidth()
+		// SetSize paginated with the full help width. Paginate again with the limited one.
+		m.SetShowHelp(m.ShowHelp())
 		m.logger.Debug("[UI] Set group list size: %d %d", m.Width(), m.Height())
 		return m, nil
 	case tea.KeyPressMsg:
+		if m.mode != modeDefault {
+			// The key is consumed by the confirmation. The list must not handle it.
+			return m, m.handleKeyEventWhenModeEnabled(msg)
+		}
+
 		cmd = m.handleKeyboardEvent(msg)
 		cmds = append(cmds, cmd)
 	case tea.MouseMsg:
+		if m.mode != modeDefault {
+			m.logger.Debug("[UI] Ignore the mouse event while in %s mode.", m.mode)
+			return m, nil
+		}
+
 		return m, m.handleMouseMsg(msg)
 	case msgSecondClickTimeOut:
 		m.logger.Debug("[UI] Second click timeout. Stay on the focused group.")
@@ -123,7 +145,46 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) View() tea.View {
-	return tea.NewView(m.styles.componentMargins.Render(m.Model.View()))
+	// Keep the shortcut row on a single line. See limitHelpWidth.
+	m.limitHelpWidth()
+	m.fitTitleWidth()
+	view := m.Model.View()
+	if m.FilterState() != list.Filtering {
+		view = utils.FixListTitleStyleBug(view, m.styles.list.Title)
+	}
+	return tea.NewView(m.styles.componentMargins.Render(view))
+}
+
+// fitTitleWidth stretches the title bar across the full list width to match the session manager.
+func (m *Model) fitTitleWidth() {
+	width := m.Width()
+	if width < 1 {
+		return
+	}
+
+	style := m.styles.list.TitleBar
+	if m.FilterState() != list.Filtering {
+		style = style.
+			Background(m.styles.list.Title.GetBackground()).
+			Width(width).
+			MaxWidth(width)
+	}
+	m.Styles.TitleBar = style
+}
+
+// limitHelpWidth makes the help component truncate shortcuts from the right-hand
+// side instead of wrapping them to a second row. The list sets the help width to the
+// full list width, but the help style has its own padding/border, so the real
+// content area is narrower.
+func (m *Model) limitHelpWidth() {
+	width := m.Width()
+	if width < 1 {
+		return
+	}
+
+	inner := max(width-m.Styles.HelpStyle.GetHorizontalFrameSize(), 1)
+	utils.FixHelpModelWidth(&m.Help, m.Model, inner)
+	m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
 }
 
 func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
@@ -135,11 +196,27 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 		return m.handleDeselectGroup()
 	case key.Matches(msg, m.additionalKeyMap.quitApp):
 		if m.FilterState() != list.Filtering {
-			m.logger.Info("[UI] Quit key. Exit the application.")
-			return tea.Quit
+			m.logger.Debug("[UI] Receive Q key. Ask user for confirmation to close the app.")
+			m.mode = modeCloseApp
+			m.Title = closeAppTitle
 		}
 	}
 
+	return nil
+}
+
+func (m *Model) handleKeyEventWhenModeEnabled(msg tea.KeyPressMsg) tea.Cmd {
+	previousMode := m.mode
+	m.mode = modeDefault
+	m.Title = defaultListTitle
+
+	if key.Matches(msg, m.additionalKeyMap.confirm) {
+		m.logger.Info("[UI] Exit %s mode. Confirm action. Exit the application.", previousMode)
+		return tea.Quit
+	}
+
+	// If user doesn't confirm the operation, we go back to normal mode, this exact key event won't be handled.
+	m.logger.Debug("[UI] Exit %s mode. Cancel action.", previousMode)
 	return nil
 }
 

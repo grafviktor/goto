@@ -15,3 +15,4 @@ Sleep 100ms
 Type G
 
 Type "q"
+Type "y"

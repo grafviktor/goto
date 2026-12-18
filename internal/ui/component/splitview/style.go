@@ -1,4 +1,4 @@
-package sshsession
+package splitview
 
 import (
 	"charm.land/lipgloss/v2"
@@ -7,13 +7,15 @@ import (
 )
 
 type styles struct {
-	statusLine lipgloss.Style
+	divider lipgloss.Style
+	topBar  lipgloss.Style
 }
 
 func defaultStyles() styles {
-	theme := theme.Get().Styles.SSHSession
+	theme := theme.Get().Styles.SplitView
 
 	return styles{
-		statusLine: theme.StatusLine,
+		divider: theme.Divider,
+		topBar:  theme.TopBar,
 	}
 }

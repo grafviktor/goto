@@ -106,3 +106,15 @@ If you prefer the previous behavior, you can disable the embedded terminal, so S
 ```bash
 gg -d embedded_terminal
 ```
+
+**Q: Can I run several SSH sessions at the same time?**
+
+Yes, when the embedded terminal is enabled. Press `Ctrl+b` to show the host list beside the current session, pick another host and connect. The new session opens in a new tab and gets the focus.
+
+To switch between sessions:
+
+* click the title of a session with the left mouse button;
+* press `Ctrl+PageDown` to focus the next session;
+* press `Ctrl+PageUp` to focus the previous session.
+
+Some terminal emulators (for example, the macOS Terminal) intercept `Ctrl+PageUp` and `Ctrl+PageDown`. If the keys do not work for you, click the title of a session instead.

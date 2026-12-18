@@ -64,30 +64,32 @@ type Theme struct {
 
 // AppStyles contains all computed styles for the application.
 type AppStyles struct {
-	Input        InputStyles
-	List         list.Styles
-	ListDelegate list.DefaultItemStyles
-	ListHelp     help.Styles
-	EditForm     EditForm
-	ListExtra    ListExtraStyles
-	SSHSession   SSHSessionStyles
+	Input          InputStyles
+	List           list.Styles
+	ListDelegate   list.DefaultItemStyles
+	ListHelp       help.Styles
+	EditForm       EditForm
+	ListExtra      ListExtraStyles
+	SplitView      SplitViewStyles
+	SessionManager SessionManagerStyles
 }
 
 func (t *Theme) computeStyles() {
 	t.Styles = AppStyles{
-		Input:        t.inputStyles(),
-		ListExtra:    t.listExtraStyles(),
-		List:         t.listStyles(),
-		ListDelegate: t.listDelegateStyles(),
-		ListHelp:     t.listHelpStyles(),
-		EditForm:     t.editFormStyles(),
-		SSHSession:   t.sshSessionStyles(),
+		Input:          t.inputStyles(),
+		ListExtra:      t.listExtraStyles(),
+		List:           t.listStyles(),
+		ListDelegate:   t.listDelegateStyles(),
+		ListHelp:       t.listHelpStyles(),
+		EditForm:       t.editFormStyles(),
+		SplitView:      t.splitViewStyles(),
+		SessionManager: t.sessionManagerStyles(),
 	}
 }
 
 func (t *Theme) listStyles() list.Styles {
 	s := list.DefaultStyles(true)
-	s.TitleBar = lipgloss.NewStyle().Padding(0, 0, 1, 2)
+	s.TitleBar = lipgloss.NewStyle().Margin(0, 0, 1, 0)
 	s.Title = lipgloss.NewStyle().
 		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 		Foreground(t.Colors.TextColorTitle.toLipgloss()).
@@ -148,14 +150,17 @@ func (t *Theme) listDelegateStyles() list.DefaultItemStyles {
 
 func (t *Theme) listHelpStyles() help.Styles {
 	s := help.Styles{}
+	color := t.Colors.BackgroundColorTitle.toLipgloss()
 
-	s.ShortKey = s.ShortKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.ShortDesc = s.ShortKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.ShortSeparator = s.ShortKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
+	s.Ellipsis = s.Ellipsis.Foreground(color)
 
-	s.FullKey = s.FullKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.FullDesc = s.FullKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
-	s.FullSeparator = s.FullKey.Foreground(t.Colors.TextColorReadonly.toLipgloss())
+	s.ShortKey = s.ShortKey.Foreground(color)
+	s.ShortDesc = s.ShortKey.Foreground(color)
+	s.ShortSeparator = s.ShortKey.Foreground(color)
+
+	s.FullKey = s.FullKey.Foreground(color)
+	s.FullDesc = s.FullKey.Foreground(color)
+	s.FullSeparator = s.FullKey.Foreground(color)
 
 	return s
 }
@@ -165,18 +170,39 @@ type ListExtraStyles struct {
 	GroupHint         lipgloss.Style
 	Prompt            lipgloss.Style
 	FilterInput       lipgloss.Style
+	Footer            lipgloss.Style // Top border above key map to match the SSH session status line.
+	SelectedTitle     lipgloss.Style
 	// These 2 paginator styles are string values.
 	PaginatorActiveDot   string
 	PaginatorInactiveDot string
+}
+
+// selectedTitleStyle draws the active title badge. It's shared by the lists, edit form, and session manager.
+func (t *Theme) selectedTitleStyle() lipgloss.Style {
+	return lipgloss.NewStyle().
+		Background(t.Colors.TextColorTitle.toLipgloss()).
+		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Bold(true).
+		Padding(0, 1)
+}
+
+// keyMapFooterStyle draws a border above the key shortcuts. It's shared by the lists and the edit form,
+// so all screens look the same.
+func (t *Theme) keyMapFooterStyle() lipgloss.Style {
+	return lipgloss.NewStyle().
+		Padding(0, 0, 0, 2).
+		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Border(lipgloss.NormalBorder(), true, false, false, false).
+		BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss())
 }
 
 func (t *Theme) listExtraStyles() ListExtraStyles {
 	s := ListExtraStyles{}
 
 	s.GroupAbbreviation = lipgloss.NewStyle().
-		// Swap colors between each other to separate group abbreviation from title.
-		Background(t.Colors.TextColorTitle.toLipgloss()).
-		Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+		Foreground(t.Colors.TextColorTitle.toLipgloss()).
+		Bold(true).
 		Padding(0, 1)
 
 	s.GroupHint = lipgloss.NewStyle().
@@ -186,6 +212,9 @@ func (t *Theme) listExtraStyles() ListExtraStyles {
 		Foreground(t.Colors.TextColorSelected1.toLipgloss())
 	s.FilterInput = lipgloss.NewStyle().
 		Foreground(t.Colors.TextColor.toLipgloss())
+
+	s.Footer = t.keyMapFooterStyle()
+	s.SelectedTitle = t.selectedTitleStyle()
 
 	// These 2 paginator styles are string values.
 	s.PaginatorActiveDot = lipgloss.NewStyle().
@@ -239,31 +268,57 @@ type EditForm struct {
 func (t *Theme) editFormStyles() EditForm {
 	s := EditForm{}
 
-	s.KeyMap = lipgloss.NewStyle().
-		Foreground(t.Colors.TextColorReadonly.toLipgloss()).
-		Margin(2, 2, 1)
-	s.SelectedTitle = lipgloss.NewStyle().
-		BorderForeground(t.Colors.TextColorSelected2.toLipgloss()).
-		Foreground(t.Colors.TextColorSelected1.toLipgloss())
+	s.KeyMap = t.keyMapFooterStyle()
+	s.SelectedTitle = t.selectedTitleStyle()
 	s.Title = lipgloss.NewStyle().
 		Background(t.Colors.BackgroundColorTitle.toLipgloss()).
 		Foreground(t.Colors.TextColorTitle.toLipgloss()).
-		Padding(0, 1).
-		Margin(1, 2, 0)
+		Padding(0, 1)
 	s.TextReadonly = lipgloss.NewStyle().
 		Foreground(t.Colors.TextColorReadonly.toLipgloss())
 	return s
 }
 
-type SSHSessionStyles struct {
-	StatusLine lipgloss.Style
+type SessionManagerStyles struct {
+	TopRow        lipgloss.Style
+	SelectedTitle lipgloss.Style
+	Title         lipgloss.Style
+	Footer        lipgloss.Style
+	Notice        lipgloss.Style
 }
 
-func (t *Theme) sshSessionStyles() SSHSessionStyles {
-	return SSHSessionStyles{
-		StatusLine: lipgloss.NewStyle().
+// sessionManagerStyles draws the top row in the same way as the host list title.
+func (t *Theme) sessionManagerStyles() SessionManagerStyles {
+	return SessionManagerStyles{
+		TopRow: lipgloss.NewStyle().
+			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Foreground(t.Colors.TextColorTitle.toLipgloss()).
+			Padding(0, 1),
+		SelectedTitle: t.selectedTitleStyle(),
+		Title: lipgloss.NewStyle().
+			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Foreground(t.Colors.TextColorTitle.toLipgloss()).
+			Padding(0, 1),
+		Footer: lipgloss.NewStyle().
+			Padding(0, 1).
 			Foreground(t.Colors.BackgroundColorTitle.toLipgloss()).
 			Border(lipgloss.NormalBorder(), true, false, false, false).
 			BorderForeground(t.Colors.BackgroundColorTitle.toLipgloss()),
+		Notice: lipgloss.NewStyle().
+			Foreground(t.Colors.TextColor.toLipgloss()),
+	}
+}
+
+type SplitViewStyles struct {
+	Divider lipgloss.Style
+	TopBar  lipgloss.Style
+}
+
+func (t *Theme) splitViewStyles() SplitViewStyles {
+	return SplitViewStyles{
+		Divider: lipgloss.NewStyle().Foreground(t.Colors.BackgroundColorTitle.toLipgloss()),
+		TopBar: lipgloss.NewStyle().
+			Background(t.Colors.BackgroundColorTitle.toLipgloss()).
+			Foreground(t.Colors.TextColorTitle.toLipgloss()),
 	}
 }
