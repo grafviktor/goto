@@ -221,7 +221,7 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 	case m.SettingFilter():
 		return m.handleFilterModeKeyEvent(msg)
 	case key.Matches(msg, m.Model.KeyMap.ClearFilter):
-		return m.handleClearFilterKey()
+		return m.handleClearFilterKey(msg)
 	case m.mode != modeDefault:
 		// Handle key event when some mode is enabled. For instance "removeMode".
 		m.logger.Debug("[UI] Handle key %q in %s mode.", msg.String(), m.mode)
@@ -285,11 +285,11 @@ func (m *Model) handleFilterModeKeyEvent(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 // handleClearFilterKey handles the ClearFilter key event.
-func (m *Model) handleClearFilterKey() tea.Cmd {
+func (m *Model) handleClearFilterKey(msg tea.KeyPressMsg) tea.Cmd {
 	// When user clears the host filter, child model resets the focus. Explicitly set focus on previously selected item.
 	selectedID := m.SelectedItem().(ListItemHost).ID //nolint:errcheck // SelectedItem always returns ListItemHost
 	m.logger.Debug("[UI] Clear the filter and restore focus to host id %d.", selectedID)
-	return tea.Sequence(m.updateChildModel(nil), m.selectHostByID(selectedID))
+	return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
 }
 
 // handleCloseAppKey handles the Escape and 'q' key events for closing the app.

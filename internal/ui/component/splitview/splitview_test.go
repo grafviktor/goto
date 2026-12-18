@@ -25,28 +25,28 @@ func TestView_DividerFollowsLastResizeMessage(t *testing.T) {
 	model := New(appState, &stubModel{"left"}, &stubModel{"right"})
 	model.Init()
 
-	require.Equal(t, 10, strings.Count(model.sessionSplitDivider(model.height), "\n")+1)
+	require.Equal(t, 10, strings.Count(model.verticalBorder(model.height), "\n")+1)
 
 	// The divider height comes from the last resize message, not from the app state.
 	model.Update(tea.WindowSizeMsg{Width: 60, Height: 5})
 
-	require.Equal(t, 5, strings.Count(model.sessionSplitDivider(model.height), "\n")+1)
+	require.Equal(t, 5, strings.Count(model.verticalBorder(model.height), "\n")+1)
 }
 
-// In this test we check that the first line of the split divider renders a space styled like
+// In this test we check that the first line of the vertical border renders a space styled like
 // the top bar so the top bar appears continuous across both panes, while the remaining lines
-// render the vertical divider and the footer junction.
-func TestSessionSplitDivider_TopBarCell(t *testing.T) {
+// render the vertical border and the footer junction.
+func TestVerticalBorder_TopBarCell(t *testing.T) {
 	appState := &state.State{Logger: &mocklogger.Logger{}}
 	model := New(appState, &stubModel{"left"}, &stubModel{"right"})
 
-	divider := model.sessionSplitDivider(5)
-	lines := strings.Split(divider, "\n")
+	border := model.verticalBorder(5)
+	lines := strings.Split(border, "\n")
 
 	require.Len(t, lines, 5)
 	require.Equal(t, model.styles.topBar.Render(" "), lines[0])
-	require.Contains(t, lines[1], dividerSymbol)
-	require.Contains(t, lines[2], dividerSymbol)
-	require.Contains(t, lines[3], bottomJunctionSymbol)
-	require.Contains(t, lines[4], dividerSymbol)
+	require.Contains(t, lines[1], borderSymbol)
+	require.Contains(t, lines[2], borderSymbol)
+	require.Contains(t, lines[3], borderJunctionSymbol)
+	require.Contains(t, lines[4], borderSymbol)
 }

@@ -10,9 +10,11 @@ import (
 )
 
 const (
-	dividerSymbol        = "│"
-	bottomJunctionSymbol = "┼"
+	borderSymbol         = "│"
+	borderJunctionSymbol = "┼"
 	titleJunctionSymbol  = " "
+	paneCount            = 2
+	junctionLineOffset   = 2
 )
 
 type iLogger interface {
@@ -89,22 +91,22 @@ func (m *Model) resizeChildComponents(totalWidth, totalHeight int) tea.Cmd {
 }
 
 func (m *Model) View() tea.View {
-	divider := m.sessionSplitDivider(m.height)
+	border := m.verticalBorder(m.height)
 	left := m.left.View().Content
 	right := m.right.View().Content
 
-	return tea.NewView(lipgloss.JoinHorizontal(lipgloss.Top, left, divider, right))
+	return tea.NewView(lipgloss.JoinHorizontal(lipgloss.Top, left, border, right))
 }
 
 // dividerWidth returns the width of the rendered divider. The panes must leave room for it,
 // otherwise the joined view becomes wider than the terminal and its right edge is clipped.
 func (m *Model) dividerWidth() int {
-	return lipgloss.Width(m.styles.divider.Render(dividerSymbol))
+	return lipgloss.Width(m.styles.divider.Render(borderSymbol))
 }
 
-func (m *Model) sessionSplitDivider(height int) string {
+func (m *Model) verticalBorder(height int) string {
 	if height < 1 {
-		return m.styles.divider.Render(dividerSymbol)
+		return m.styles.divider.Render(borderSymbol)
 	}
 
 	titleBarCell := m.styles.topBar.Render(titleJunctionSymbol)
@@ -114,13 +116,12 @@ func (m *Model) sessionSplitDivider(height int) string {
 
 	lines := make([]string, height-1)
 	for i := range lines {
-		lines[i] = dividerSymbol
+		lines[i] = borderSymbol
 	}
 
-	// The sidebar footer border is drawn on the line above the last one (the session status line).
-	// Join the border with the divider there.
-	if junctionLine := len(lines) - 2; junctionLine >= 0 {
-		lines[junctionLine] = bottomJunctionSymbol
+	// Calculate where to draw ┼ symbol. It should be right above the menu.
+	if junctionLine := len(lines) - junctionLineOffset; junctionLine >= 0 {
+		lines[junctionLine] = borderJunctionSymbol
 	}
 
 	dividerCells := m.styles.divider.Render(strings.Join(lines, "\n"))
@@ -130,7 +131,7 @@ func (m *Model) sessionSplitDivider(height int) string {
 // sessionPaneWidths splits the total width between the panes. The divider is
 // drawn between them, so its width is taken from the right pane.
 func sessionPaneWidths(total, dividerWidth int) (int, int) {
-	leftWidth := total / 2
+	leftWidth := total / paneCount
 	rightWidth := max(total-leftWidth-dividerWidth, 0)
 	return leftWidth, rightWidth
 }
