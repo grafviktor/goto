@@ -123,7 +123,7 @@ func TestModel_mouseMode(t *testing.T) {
 func newMockSSHConnectMsg() message.RunProcessSSHConnect {
 	return message.RunProcessSSHConnect{
 		Host: hostModel.Host{
-			Address:       "localhost",
+			Address:       "127.0.0.1",
 			SSHHostConfig: &sshconfig.Config{Hostname: "localhost"},
 		},
 	}
@@ -162,7 +162,9 @@ func TestModel_dispatchProcessSSHConnectWithEmbeddedTerminal_StatusHasPID(t *tes
 
 // In this test we check that formatSessionStatus builds the status line from group, host, and PID.
 // Scenario: format status with and without a group.
-// Expected: "Group: <group>" is shown only when the group is set, "Host: <hostname>" and "PID: <pid>" are always shown.
+// Expected:
+// 1) "Group: <group>" is shown only when the group is set;
+// 2) "Host: <hostname>" and "PID: <pid>" are always shown.
 func TestModel_formatSessionStatus(t *testing.T) {
 	model := &Model{}
 	tests := []struct {
@@ -266,9 +268,14 @@ func newMockSSHConnectMsgWithTitle(title string) message.RunProcessSSHConnect {
 }
 
 // In this test we check that the session layout shows the host title in the top row.
-// User steps: 1) the window is 80x24; 2) the user connects to the host with the embedded terminal.
-// Expected: the first line is the host title (not the hostname), the border is not drawn,
-// the terminal follows, and the status line stays in the last line of the window.
+// User steps:
+// 1) the window is 80x24;
+// 2) the user connects to the host with the embedded terminal.
+// Expected:
+// 1) the first line is the host title (not the hostname);
+// 2) the border is not drawn;
+// 3) the terminal follows;
+// 4) the status line stays in the last line of the window.
 func TestModel_View_SessionTopRow(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
@@ -307,7 +314,9 @@ func TestModel_View_SessionStatusBar_CustomKeybindings(t *testing.T) {
 }
 
 // In this test we check that connecting to another host adds its title to the top row.
-// User steps: 1) the user connects to the first host; 2) the user connects to the second host.
+// User steps:
+// 1) the user connects to the first host;
+// 2) the user connects to the second host.
 // Expected: the top row shows both titles in the start order.
 func TestModel_View_SessionTopRow_TwoSessions(t *testing.T) {
 	appState := MockAppState()
@@ -326,7 +335,9 @@ func TestModel_View_SessionTopRow_TwoSessions(t *testing.T) {
 }
 
 // In this test we check that the terminal height accounts for the top row, initially and after a resize.
-// User steps: 1) the user connects in a 80x24 window; 2) the user resizes the window to 100x30.
+// User steps:
+// 1) the user connects in a 80x24 window;
+// 2) the user resizes the window to 100x30.
 // Expected: the rendered session always has the height of the window, so nothing is cut off or hidden.
 func TestModel_View_SessionTopRow_Sizes(t *testing.T) {
 	appState := MockAppState()
@@ -372,7 +383,10 @@ func TestModel_Update_RunProcessSSHCopyID(t *testing.T) {
 // In this test we check that Copy SSH ID with the embedded terminal enabled opens a full-screen
 // session from the sidebar and sets the status line with the host and process ID.
 // Scenario: embedded terminal is enabled, the sidebar is shown, and RunProcessSSHCopyID is sent.
-// Expected: a session is created, layout switches to layoutSession, and the status includes the host and PID.
+// Expected:
+// 1) a session is created;
+// 2) layout switches to layoutSession;
+// 3) the status includes the host and PID.
 func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSidebar(t *testing.T) {
 	appState := MockAppState()
 	appState.EmbeddedTerminalEnabled = true
@@ -401,7 +415,10 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSidebar(t *testin
 // 1) open an SSH session;
 // 2) press ctrl+b to open split view;
 // 3) trigger Copy SSH ID for a host.
-// Expected: split view closes to layoutSession, a new session is selected, and the first session stays open.
+// Expected:
+// 1) split view closes to layoutSession;
+// 2) a new session is selected;
+// 3) the first session stays open.
 func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSplit(t *testing.T) {
 	model := newMockModelWithSession(t)
 	firstSession := model.sessions.Selected()
@@ -427,8 +444,10 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_FromSplit(t *testing.
 // In this test we check that when a Copy SSH ID session cannot start, an error is reported with
 // ProcessTypeSSHCopyID, existing sessions stay running, and the current layout does not change.
 // Scenario: split view is open with a running session, and starting Copy SSH ID fails with a missing binary.
-// Expected: RunProcessErrorOccurred with ProcessTypeSSHCopyID is returned, the existing session remains
-// selected and running, and the layout stays layoutSplit.
+// Expected:
+// 1) RunProcessErrorOccurred with ProcessTypeSSHCopyID is returned;
+// 2) the existing session remains selected and running;
+// 3) the layout stays layoutSplit.
 func TestModel_dispatchProcessWithEmbeddedTerminal_CopyIDStartError(t *testing.T) {
 	model := newMockModelWithSession(t)
 	firstSession := model.sessions.Selected()
@@ -466,7 +485,8 @@ func TestModel_dispatchProcessWithEmbeddedTerminal_CopyIDStartError(t *testing.T
 // Expected:
 // 1) the layout is layoutSession;
 // 2) the session stays open in layoutSession with "Press any key to close" in the status line;
-// 3) no sessions remain and the layout returns to layoutSidebar.
+// 3) no sessions remain;
+// 4) the layout returns to layoutSidebar.
 func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -529,7 +549,9 @@ func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSidebar
 // 1) the first session is running in layoutSession;
 // 2) the ssh-copy-id session is shown in layoutSession;
 // 3) the ssh-copy-id session stays open in layoutSession;
-// 4) the ssh-copy-id session is closed, the first session remains open, and the layout returns to layoutSplit.
+// 4) the ssh-copy-id session is closed;
+// 5) the first session remains open;
+// 6) the layout returns to layoutSplit.
 func TestModel_Update_RunProcessSSHCopyID_EmbeddedTerminal_CloseReturnsToSplit(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -624,9 +646,11 @@ func TestModel_dispatchProcess_Background_Fail(t *testing.T) {
 
 // In this test we check how the root model reacts when an external process ends successfully.
 // Scenario: the root model receives RunProcessSuccess for every supported process type.
-// Expected: SSH load config dispatches HostSSHConfigLoadComplete; SSH copy ID displays the
-// output in the sidebar message view; SSH connect switches the sidebar to the host list;
-// unsupported process types do nothing.
+// Expected:
+// 1) SSH load config dispatches HostSSHConfigLoadComplete;
+// 2) SSH copy ID displays the output in the sidebar message view;
+// 3) SSH connect switches the sidebar to the host list;
+// 4) unsupported process types do nothing.
 func TestModel_handleProcessSuccess(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -950,9 +974,13 @@ func TestModel_Update_OtherProcessEndKeepsSession(t *testing.T) {
 }
 
 // In this test we check that a failed start of a new session does not affect the running session.
-// User steps: 1) the user has a running session; 2) the user connects to a host and the new session
-// cannot be started.
-// Expected: the process error reaches the root model, the running session stays open and the layout does not change.
+// User steps:
+// 1) the user has a running session;
+// 2) the user connects to a host and the new session cannot be started.
+// Expected:
+// 1) the process error reaches the root model;
+// 2) the running session stays open;
+// 3) the layout does not change.
 func TestModel_Update_FailedStartKeepsSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 	running := model.sessions.Selected()
@@ -968,8 +996,13 @@ func TestModel_Update_FailedStartKeepsSession(t *testing.T) {
 
 // In this test we check that the end of one of several sessions keeps the session layout, and
 // that the end of the last one returns to the sidebar.
-// User steps: 1) the user opens two sessions; 2) the first session ends; 3) the second session ends.
-// Expected: after step 2 the second session is shown in full screen, after step 3 the sidebar is shown.
+// User steps:
+// 1) the user opens two sessions;
+// 2) the first session ends;
+// 3) the second session ends.
+// Expected:
+// 1) after step 2 the second session is shown in full screen;
+// 2) after step 3 the sidebar is shown.
 func TestModel_Update_SessionEnd_SeveralSessions(t *testing.T) {
 	model := newMockModelWithSession(t)
 	first := model.sessions.Selected()
@@ -997,9 +1030,14 @@ var (
 )
 
 // In this test we check that the switch keys select another session when the session layout is shown.
-// User steps: 1) the user opens two sessions, the second one is selected; 2) presses ctrl+pgup;
+// User steps:
+// 1) the user opens two sessions, the second one is selected;
+// 2) presses ctrl+pgup;
 // 3) presses ctrl+pgdown.
-// Expected: 2) the first session is selected; 3) the second session is selected; the layout does not change.
+// Expected:
+// 1) after step 2 the first session is selected;
+// 2) after step 3 the second session is selected;
+// 3) the layout does not change.
 func TestModel_Update_SwitchSession(t *testing.T) {
 	model := newMockModelWithSession(t)
 	first := model.sessions.Selected()
@@ -1019,9 +1057,13 @@ func TestModel_Update_SwitchSession(t *testing.T) {
 }
 
 // In this test we check that the switch keys do nothing in the split layout, where the host list has the keyboard.
-// User steps: 1) the user opens two sessions; 2) presses ctrl+b to show the host list; 3) presses ctrl+pgup
-// and ctrl+pgdown.
-// Expected: the selected session and the layout do not change.
+// User steps:
+// 1) the user opens two sessions;
+// 2) presses ctrl+b to show the host list;
+// 3) presses ctrl+pgup and ctrl+pgdown.
+// Expected:
+// 1) the selected session does not change;
+// 2) the layout does not change.
 func TestModel_Update_SwitchSession_IgnoredInSplit(t *testing.T) {
 	model := newMockModelWithSession(t)
 	model.Update(newMockSSHConnectMsg())
@@ -1038,9 +1080,14 @@ func TestModel_Update_SwitchSession_IgnoredInSplit(t *testing.T) {
 
 // In this test we check that a click on a title switches the session in the session layout, and does
 // nothing in the split layout, where the host list receives the mouse events.
-// User steps: 1) the user opens two sessions, the second one is selected; 2) clicks the first title;
-// 3) presses ctrl+b to show the host list; 4) clicks the second title.
-// Expected: 2) the first session is selected; 4) the first session stays selected.
+// User steps:
+// 1) the user opens two sessions, the second one is selected;
+// 2) clicks the first title;
+// 3) presses ctrl+b to show the host list;
+// 4) clicks the second title.
+// Expected:
+// 1) after step 2 the first session is selected;
+// 2) after step 4 the first session stays selected.
 func TestModel_Update_ClickTitle(t *testing.T) {
 	model := newMockModelWithSession(t)
 	model.appState.MouseEnabled = true
@@ -1067,9 +1114,12 @@ func TestModel_Update_ClickTitle(t *testing.T) {
 }
 
 // In this test we check that the switch keys do nothing when the embedded terminal is disabled.
-// User steps: 1) the user starts the application with the embedded terminal disabled; 2) presses ctrl+pgup
-// and ctrl+pgdown on the host list.
-// Expected: there are no sessions and the host list stays on the screen.
+// User steps:
+// 1) the user starts the application with the embedded terminal disabled;
+// 2) presses ctrl+pgup and ctrl+pgdown on the host list.
+// Expected:
+// 1) there are no sessions;
+// 2) the host list stays on the screen.
 func TestModel_Update_SwitchSession_EmbeddedTerminalDisabled(t *testing.T) {
 	model := New(context.TODO(), testutils.NewMockStorage(false), MockAppState(), &mocklogger.Logger{})
 	loadSidebar(&model)
@@ -1107,8 +1157,10 @@ func TestModel_Update_ToggleSplit(t *testing.T) {
 // 2) presses ctrl+b (old default);
 // 3) presses ctrl+g (custom key);
 // 4) presses ctrl+g again.
-// Expected: 2) layout stays layoutSession (ctrl+b is forwarded to the session);
-// 3) layout changes to layoutSplit; 4) layout returns to layoutSession.
+// Expected:
+// 1) after step 2 layout stays layoutSession (ctrl+b is forwarded to the session);
+// 2) after step 3 layout changes to layoutSplit;
+// 3) after step 4 layout returns to layoutSession.
 func TestModel_Update_ToggleSplit_CustomKeybinding(t *testing.T) {
 	custom := keybindings.Default()
 	custom.SessionToggleSidebar = "ctrl+g"
@@ -1258,9 +1310,10 @@ func TestModel_Update_Split(t *testing.T) {
 // 1) the user is connected to a host in a 80x24 window;
 // 2) presses ctrl+b to open the sidebar;
 // 3) resizes the window to 100x30.
-// Expected after each step: the first line has the session title without a divider symbol so the top bar
-// looks continuous, the divider is drawn on every remaining line and joins the sidebar footer border on
-// the line above the last one, and the view has the window height.
+// Expected after each step:
+// 1) the first line has the session title without a divider symbol so the top bar looks continuous;
+// 2) the divider is drawn on every remaining line and joins the sidebar footer border above the last line;
+// 3) the view has the window height.
 func TestModel_View_SplitTopRow(t *testing.T) {
 	model := newMockModelWithSession(t)
 	model.Update(ctrlB)
@@ -1286,11 +1339,15 @@ func TestModel_View_SplitTopRow(t *testing.T) {
 }
 
 // In this test we check that closing the root model after the user quits stops the running session.
-// User steps: 1) the user is connected to a host and opens the sidebar beside the session with ctrl+b;
-// 2) the user quits the application, either with Ctrl+C or with an error; 3) the program loop ends
-// and the UI start path closes the root model.
-// Expected: the quit command is returned, the session is still running until the root model is closed,
-// then the session is closed. Closing the root model again does not fail.
+// User steps:
+// 1) the user is connected to a host and opens the sidebar beside the session with ctrl+b;
+// 2) the user quits the application, either with Ctrl+C or with an error;
+// 3) the program loop ends and the UI start path closes the root model.
+// Expected:
+// 1) the quit command is returned;
+// 2) the session is still running until the root model is closed;
+// 3) the session is closed after the root model is closed;
+// 4) closing the root model again does not fail.
 func TestModel_Close_AfterQuit(t *testing.T) {
 	quits := []struct {
 		name string

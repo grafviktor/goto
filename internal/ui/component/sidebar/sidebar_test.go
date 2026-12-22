@@ -74,8 +74,10 @@ func TestUpdate_WindowSizeMsg(t *testing.T) {
 
 // In this test we check that the sidebar asks for the terminal size when it opens the host edit form.
 // Scenario: the app state has the terminal size and the sidebar receives message.ViewHostEditOpen.
-// Expected: the edit view is opened and the returned command sends the full terminal size, so the
-// split view can resize the form, which is rendered with the full width at first.
+// Expected:
+// 1) the edit view is opened;
+// 2) the returned command sends the full terminal size, so the split view can resize the form;
+// 3) the form is rendered with the full width at first.
 func TestUpdate_ViewHostEditOpen(t *testing.T) {
 	model := newMockModel()
 	model.appState.Width = 100
@@ -91,7 +93,10 @@ func TestUpdate_ViewHostEditOpen(t *testing.T) {
 
 // In this test we check that the sidebar shows a text message.
 // Scenario: the sidebar is on the host list and ShowMessage is called.
-// Expected: the content is stored, the current view is the message view and the view renders the content.
+// Expected:
+// 1) the content is stored;
+// 2) the current view is the message view;
+// 3) the view renders the content.
 func TestShowMessage(t *testing.T) {
 	model := newMockModel()
 	model.appState.CurrentView = state.ViewHostList

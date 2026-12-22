@@ -135,9 +135,14 @@ func Test_handleKeyboardEvent(t *testing.T) {
 }
 
 // In this test we check that the group list asks for a confirmation before closing the app.
-// User steps and expected results:
-//  1. Press "q": the title becomes "close app? (y/N)" and the app is not closed.
-//  2. Press "y" or "Y": the group list returns tea.Quit, the title is restored.
+// User steps:
+// 1) Press "q";
+// 2) Press "y" or "Y".
+// Expected:
+// 1) after step 1 the title becomes "close app? (y/N)";
+// 2) after step 1 the app is not closed;
+// 3) after step 2 the group list returns tea.Quit;
+// 4) after step 2 the title is restored.
 func TestUpdate_QuitConfirmed(t *testing.T) {
 	for _, confirmKey := range []rune{'y', 'Y'} {
 		listModel := newMockModel(false)
@@ -156,10 +161,14 @@ func TestUpdate_QuitConfirmed(t *testing.T) {
 }
 
 // In this test we check that any key except "y" cancels the close app confirmation.
-// User steps and expected results:
-//  1. Press "q": the title becomes "close app? (y/N)".
-//  2. Press "n", Esc or Down: the mode and the title are restored, nothing is dispatched
-//     and the cancelling key is not handled by the list (the selection does not move).
+// User steps:
+// 1) Press "q";
+// 2) Press "n", Esc or Down.
+// Expected:
+// 1) after step 1 the title becomes "close app? (y/N)";
+// 2) after step 2 the mode and the title are restored;
+// 3) after step 2 nothing is dispatched;
+// 4) after step 2 the cancelling key is not handled by the list (the selection does not move).
 func TestUpdate_QuitCancelled(t *testing.T) {
 	cancelKeys := []tea.KeyPressMsg{
 		{Code: 'n', Text: "n"},

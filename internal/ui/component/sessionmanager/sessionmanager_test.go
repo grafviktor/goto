@@ -34,7 +34,10 @@ func newManagerWithSession(t *testing.T) *Model {
 
 // In this test we check that a new manager has no sessions and can be used safely in that state.
 // Scenario: create a manager, call every method without adding a session.
-// Expected: nothing panics, the view is empty, there is no selected session.
+// Expected:
+// 1) nothing panics;
+// 2) the view is empty;
+// 3) there is no selected session.
 func TestModel_Empty(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
@@ -52,7 +55,10 @@ func TestModel_Empty(t *testing.T) {
 
 // In this test we check that a session is added to the list and selected.
 // Scenario: add a session with a status text.
-// Expected: the list has a session, it is selected and the manager renders it.
+// Expected:
+// 1) the list has a session;
+// 2) the session is selected;
+// 3) the manager renders it.
 func TestModel_AddSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 
@@ -73,7 +79,10 @@ func addSession(t *testing.T, manager *Model, title, status string) *session.Mod
 
 // In this test we check that adding a session keeps the existing sessions running in the background.
 // Scenario: add a session, then add another one.
-// Expected: the first session is still running, the second one is selected and shown, the list has both.
+// Expected:
+// 1) the first session is still running;
+// 2) the second one is selected and shown;
+// 3) the list has both.
 func TestModel_AddSession_KeepsExistingSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 	previous := manager.Selected()
@@ -92,7 +101,9 @@ func TestModel_AddSession_KeepsExistingSession(t *testing.T) {
 
 // In this test we check that the same host can be opened twice, and that the sessions are independent.
 // Scenario: add two sessions with the same title and command.
-// Expected: the sessions are different, each keeps its own status line.
+// Expected:
+// 1) the sessions are different;
+// 2) each keeps its own status line.
 func TestModel_AddSession_SameHostTwice(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -107,7 +118,9 @@ func TestModel_AddSession_SameHostTwice(t *testing.T) {
 
 // In this test we check that a session which cannot be started is reported and does not change the list.
 // Scenario: add a session with an executable which does not exist.
-// Expected: the returned command produces the SSH connect process error, the list is empty.
+// Expected:
+// 1) the returned command produces the SSH connect process error;
+// 2) the list is empty.
 func TestModel_AddSession_Error(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
@@ -164,7 +177,10 @@ func TestModel_Update_ReturnsManager(t *testing.T) {
 
 // In this test we check that closing all sessions stops the process and empties the list.
 // Scenario: add a session, close all, close all again.
-// Expected: the session is closed, the list is empty and the second call does not fail.
+// Expected:
+// 1) the session is closed;
+// 2) the list is empty;
+// 3) the second call does not fail.
 func TestModel_CloseAll(t *testing.T) {
 	manager := newManagerWithSession(t)
 	session := manager.Selected()
@@ -179,8 +195,11 @@ func TestModel_CloseAll(t *testing.T) {
 
 // In this test we check that the top row shows the title above the terminal.
 // Scenario: add a session with a title which differs from the status text.
-// Expected: the first line is the title and has no border, the terminal follows.
-// The whole view keeps the requested height.
+// Expected:
+// 1) the first line is the title;
+// 2) the first line has no border;
+// 3) the terminal follows;
+// 4) the whole view keeps the requested height.
 func TestModel_View_TopRow(t *testing.T) {
 	manager := newManagerWithSession(t)
 
@@ -195,7 +214,9 @@ func TestModel_View_TopRow(t *testing.T) {
 
 // In this test we check that a long title is truncated and does not wrap.
 // Scenario: add a session with a title which is wider than the window, then make the window narrower.
-// Expected: the view height does not change and the top row is not wider than the window.
+// Expected:
+// 1) the view height does not change;
+// 2) the top row is not wider than the window.
 func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -263,7 +284,9 @@ func TestModel_View_CustomKeybindingHints(t *testing.T) {
 
 // In this test we check that the cursor is moved down by the height of the top row.
 // Scenario: add a session and compare the cursor of the manager with the cursor of the session.
-// Expected: the Y position of the manager cursor is greater by the top row height, X is the same.
+// Expected:
+// 1) the Y position of the manager cursor is greater by the top row height;
+// 2) X is the same.
 func TestModel_View_CursorShift(t *testing.T) {
 	manager := newManagerWithSession(t)
 	sessionCursor := manager.Selected().View().Cursor
@@ -323,7 +346,9 @@ func dragMouse(manager *Model, x1, x2, y int) tea.Cmd {
 }
 
 // In this test we check that the mouse selection hits the line under the pointer, as the top row shifts the terminal.
-// User steps: 1) the terminal shows AAA, BBB, CCC below the top row; 2) the user drags the pointer over BBB.
+// User steps:
+// 1) the terminal shows AAA, BBB, CCC below the top row;
+// 2) the user drags the pointer over BBB.
 // Expected: the selected text is BBB only, not the line above or below it.
 func TestModel_Update_MouseBelowTopRow(t *testing.T) {
 	manager := newManagerWithOutput(t)
@@ -337,8 +362,12 @@ func TestModel_Update_MouseBelowTopRow(t *testing.T) {
 }
 
 // In this test we check that clicks on the top row do not reach the session.
-// User steps: the user presses the left button on the top row, drags the pointer and releases it.
-// Expected: the session gets no mouse events, so no text is selected and no command is returned.
+// User steps:
+// 1) the user presses the left button on the top row, drags the pointer and releases it.
+// Expected:
+// 1) the session gets no mouse events;
+// 2) no text is selected;
+// 3) no command is returned.
 func TestModel_Update_MouseOnTopRow(t *testing.T) {
 	manager := newManagerWithOutput(t)
 
@@ -348,8 +377,11 @@ func TestModel_Update_MouseOnTopRow(t *testing.T) {
 }
 
 // In this test we check that mouse events on the status line are still ignored by the session.
-// User steps: the user presses the left button on the last line of the window, drags the pointer and releases it.
-// Expected: the session gets no selection and no command is returned.
+// User steps:
+// 1) the user presses the left button on the last line of the window, drags the pointer and releases it.
+// Expected:
+// 1) the session gets no selection;
+// 2) no command is returned.
 func TestModel_Update_MouseInStatusArea(t *testing.T) {
 	manager := newManagerWithOutput(t)
 
@@ -360,7 +392,10 @@ func TestModel_Update_MouseInStatusArea(t *testing.T) {
 
 // In this test we check that a session which cannot be started leaves the running sessions untouched.
 // Scenario: add a session, then try to add a session with an executable which does not exist.
-// Expected: the process error is returned, the first session is running, selected and focused, the list is not changed.
+// Expected:
+// 1) the process error is returned;
+// 2) the first session is running, selected and focused;
+// 3) the list is not changed.
 func TestModel_AddSession_ErrorKeepsExistingSessions(t *testing.T) {
 	manager := newManagerWithSession(t)
 	existing := manager.Selected()
@@ -383,7 +418,9 @@ func stripANSI(text string) string {
 
 // In this test we check that the top row shows all titles in the order in which sessions were started.
 // Scenario: add three sessions with different titles.
-// Expected: the first line contains all titles in the start order, the view height is not changed.
+// Expected:
+// 1) the first line contains all titles in the start order;
+// 2) the view height is not changed.
 func TestModel_View_TopRow_AllTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -403,7 +440,9 @@ func TestModel_View_TopRow_AllTitles(t *testing.T) {
 
 // In this test we check that the selected title looks different from the others.
 // Scenario: add two sessions, so the second one is selected.
-// Expected: the rendered titles differ in style, the same text rendered without a selection is plain.
+// Expected:
+// 1) the rendered titles differ in style;
+// 2) the same text rendered without a selection is plain.
 func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -456,7 +495,9 @@ func waitForText(t *testing.T, s *session.Model, cmd tea.Cmd, text string) {
 
 // In this test we check that the mouse events go to the selected session only.
 // Scenario: add two sessions, the second one is selected, drag the pointer over the first line of the terminal.
-// Expected: the Y coordinate is shifted by the top row, the selected session reports the selection.
+// Expected:
+// 1) the Y coordinate is shifted by the top row;
+// 2) the selected session reports the selection.
 func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -506,7 +547,9 @@ func TestModel_Update_WindowSizeReachesAllSessions(t *testing.T) {
 
 // In this test we check that the cursor of the selected session is shifted by the top row when there are several sessions.
 // Scenario: add two sessions and compare the manager cursor with the cursor of the selected session.
-// Expected: the Y position is greater by the top row height, X is the same.
+// Expected:
+// 1) the Y position is greater by the top row height;
+// 2) X is the same.
 func TestModel_View_CursorShift_SeveralSessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -532,8 +575,11 @@ func closeSession(manager *Model, s *session.Model) tea.Cmd {
 
 // In this test we check which session is selected after the selected session ends.
 // Scenario: add three sessions, then end the selected (last) session, the first one and the remaining first one.
-// Expected: the previous session is selected after the last one ends, the new first one is selected after
-// the first one ends, the outcome message is returned each time, the list is empty after the last one ends.
+// Expected:
+// 1) the previous session is selected after the last one ends;
+// 2) the new first one is selected after the first one ends;
+// 3) the outcome message is returned each time;
+// 4) the list is empty after the last one ends.
 func TestModel_Update_SessionClosed_SelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -557,7 +603,10 @@ func TestModel_Update_SessionClosed_SelectedSession(t *testing.T) {
 
 // In this test we check that ending a background session does not change the selected one.
 // Scenario: add two sessions, then end the first (background) session.
-// Expected: the selected session does not change, its title stays in the top row, the closed title is removed.
+// Expected:
+// 1) the selected session does not change;
+// 2) its title stays in the top row;
+// 3) the closed title is removed.
 func TestModel_Update_SessionClosed_BackgroundSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -575,7 +624,9 @@ func TestModel_Update_SessionClosed_BackgroundSession(t *testing.T) {
 
 // In this test we check that a message for a session which is not in the list is ignored.
 // Scenario: end a session, then deliver the closed message for the same session again.
-// Expected: the second message produces no command and does not change the list.
+// Expected:
+// 1) the second message produces no command;
+// 2) the list does not change.
 func TestModel_Update_SessionClosed_UnknownSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -596,8 +647,11 @@ func topRowOf(manager *Model) string {
 
 // In this test we check that long titles are shortened, not wrapped, when several sessions are open.
 // Scenario: add three sessions with long titles to a window which is 40 columns wide.
-// Expected: the top row is one line of exactly the window width, the titles are shortened with an ellipsis,
-// the selected title is still recognisable by its beginning, the view keeps the window height.
+// Expected:
+// 1) the top row is one line of exactly the window width;
+// 2) the titles are shortened with an ellipsis;
+// 3) the selected title is still recognisable by its beginning;
+// 4) the view keeps the window height.
 func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -619,7 +673,9 @@ func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 
 // In this test we check that titles which fit are not shortened.
 // Scenario: add two sessions with short titles to a wide window.
-// Expected: both titles are shown in full, no ellipsis.
+// Expected:
+// 1) both titles are shown in full;
+// 2) there is no ellipsis.
 func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -636,7 +692,9 @@ func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 // In this test we check that many sessions do not break the layout.
 // Scenario: add 12 sessions to a window which is 30 columns wide (the tab frames take 24 columns), then
 // make the window so narrow that the tab frames do not fit.
-// Expected: in both cases the top row is one line of exactly the window width and the view keeps the window height.
+// Expected:
+// 1) in both cases the top row is one line of exactly the window width;
+// 2) the view keeps the window height.
 func TestModel_View_TopRow_ManySessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -664,9 +722,14 @@ func TestModel_View_TopRow_ManySessions(t *testing.T) {
 }
 
 // In this test we check that the window size and the number of sessions do not change the height of the view.
-// User steps: 1) the user has one session; 2) opens a second and a third one with long titles;
-// 3) makes the window narrower; 4) two sessions end.
-// Expected after each step: the top row is one line of the window width, the view height equals the window height.
+// User steps:
+// 1) the user has one session;
+// 2) opens a second and a third one with long titles;
+// 3) makes the window narrower;
+// 4) two sessions end.
+// Expected after each step:
+// 1) the top row is one line of the window width;
+// 2) the view height equals the window height.
 func TestModel_View_TopRow_HeightStaysSame(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -695,7 +758,9 @@ func TestModel_View_TopRow_HeightStaysSame(t *testing.T) {
 
 // In this test we check that the cursor and the mouse still line up with the terminal when titles are shortened.
 // Scenario: add two sessions with long titles to a narrow window, check the cursor shift and drag over the first line.
-// Expected: the cursor is one line lower than in the session, the selection covers the first terminal line.
+// Expected:
+// 1) the cursor is one line lower than in the session;
+// 2) the selection covers the first terminal line.
 func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -738,9 +803,17 @@ var (
 )
 
 // In this test we check that ctrl+pgdown and ctrl+pgup select the next and the previous session, with wrap-around.
-// User steps: 1) the user opens three sessions, the third one is selected; 2) presses ctrl+pgdown;
-// 3) presses ctrl+pgdown again; 4) presses ctrl+pgup; 5) presses ctrl+pgup twice.
-// Expected: 2) the first session (wrap-around); 3) the second; 4) the first; 5) the last one (wrap-around), then the second.
+// User steps:
+// 1) the user opens three sessions, the third one is selected;
+// 2) presses ctrl+pgdown;
+// 3) presses ctrl+pgdown again;
+// 4) presses ctrl+pgup;
+// 5) presses ctrl+pgup twice.
+// Expected:
+// 1) after step 2 the first session is selected (wrap-around);
+// 2) after step 3 the second session is selected;
+// 3) after step 4 the first session is selected;
+// 4) after step 5 the last session is selected (wrap-around), then the second.
 func TestModel_Update_SwitchSessionWithKeys(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -775,7 +848,12 @@ func TestModel_Update_SwitchSessionWithKeys(t *testing.T) {
 // 4) presses ctrl+n again;
 // 5) presses ctrl+p;
 // 6) presses ctrl+p again.
-// Expected: 2) selection remains third; 3) first (wrap-around); 4) second; 5) first; 6) third (wrap-around).
+// Expected:
+// 1) after step 2 the selection remains third;
+// 2) after step 3 the first session is selected (wrap-around);
+// 3) after step 4 the second session is selected;
+// 4) after step 5 the first session is selected;
+// 5) after step 6 the third session is selected (wrap-around).
 func TestModel_Update_SwitchSessionWithKeys_CustomKeybindings(t *testing.T) {
 	custom := keybindings.Default()
 	custom.SessionNextTab = "ctrl+n"
@@ -815,8 +893,13 @@ func TestModel_Update_SwitchSessionWithKeys_CustomKeybindings(t *testing.T) {
 }
 
 // In this test we check that the tab bar highlight follows the selection.
-// User steps: 1) the user opens two sessions, the second one is selected; 2) presses ctrl+pgdown.
-// Expected: 1) the second title is highlighted; 2) the first title is highlighted, the second is not.
+// User steps:
+// 1) the user opens two sessions, the second one is selected;
+// 2) presses ctrl+pgdown.
+// Expected:
+// 1) the second title is highlighted;
+// 2) the first title is highlighted;
+// 3) the second title is not highlighted.
 func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -833,9 +916,16 @@ func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 }
 
 // In this test we check that each session keeps its content when the user switches away and back.
-// User steps: 1) the user opens a session which prints AAA and another one which prints BBB;
-// 2) presses ctrl+pgup; 3) presses ctrl+pgdown.
-// Expected: 1) BBB is shown; 2) AAA is shown, BBB is not; 3) BBB is shown again, AAA is not.
+// User steps:
+// 1) the user opens a session which prints AAA and another one which prints BBB;
+// 2) presses ctrl+pgup;
+// 3) presses ctrl+pgdown.
+// Expected:
+// 1) after step 1 BBB is shown;
+// 2) after step 2 AAA is shown;
+// 3) after step 2 BBB is not shown;
+// 4) after step 3 BBB is shown again;
+// 5) after step 3 AAA is not shown.
 func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -878,8 +968,14 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 
 // In this test we check that the switch keys are not written to the process and that the newly selected session
 // receives the input. The sessions run "cat", so everything written to them is echoed.
-// User steps: 1) the user opens two sessions; 2) presses ctrl+pgup to select the first one; 3) types "x".
-// Expected: the first session shows "x" and no escape sequence of the switch key, the second one shows nothing.
+// User steps:
+// 1) the user opens two sessions;
+// 2) presses ctrl+pgup to select the first one;
+// 3) types "x".
+// Expected:
+// 1) the first session shows "x";
+// 2) the first session shows no escape sequence of the switch key;
+// 3) the second session shows nothing.
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -898,8 +994,12 @@ func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 }
 
 // In this test we check that the switch keys change nothing when there is one session.
-// User steps: 1) the user opens one session; 2) presses ctrl+pgdown and ctrl+pgup.
-// Expected: the session stays selected and the view does not change.
+// User steps:
+// 1) the user opens one session;
+// 2) presses ctrl+pgdown and ctrl+pgup.
+// Expected:
+// 1) the session stays selected;
+// 2) the view does not change.
 func TestModel_Update_SwitchSessionWithKeys_OneSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 	selected := manager.Selected()
@@ -914,7 +1014,9 @@ func TestModel_Update_SwitchSessionWithKeys_OneSession(t *testing.T) {
 
 // In this test we check that the switch keys are harmless when there are no sessions.
 // Scenario: send ctrl+pgdown and ctrl+pgup to an empty manager.
-// Expected: nothing panics, the manager stays empty.
+// Expected:
+// 1) nothing panics;
+// 2) the manager stays empty.
 func TestModel_Update_SwitchSessionWithKeys_NoSessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 
@@ -933,10 +1035,16 @@ func clickTopRow(manager *Model, x int) tea.Cmd {
 }
 
 // In this test we check that a click on a title selects the session and the highlight follows.
-// User steps: 1) the user opens three sessions, the third one is selected; 2) clicks the title of the first one;
-// 3) clicks the title of the second one; 4) clicks the title of the second one again.
-// Expected: 2) the first session is selected; 3) the second one is selected; 4) the second one stays selected.
-// No click returns a command, because nothing is sent to a session.
+// User steps:
+// 1) the user opens three sessions, the third one is selected;
+// 2) clicks the title of the first one;
+// 3) clicks the title of the second one;
+// 4) clicks the title of the second one again.
+// Expected:
+// 1) after step 2 the first session is selected;
+// 2) after step 3 the second one is selected;
+// 3) after step 4 the second one stays selected;
+// 4) no click returns a command, because nothing is sent to a session.
 func TestModel_Update_ClickTitle(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -962,8 +1070,11 @@ func TestModel_Update_ClickTitle(t *testing.T) {
 
 // In this test we check that a click on the padding of a tab or on the empty area of the top row does not
 // change the selection.
-// User steps: 1) the user opens two sessions, the second one is selected; 2) clicks on the empty area right of
-// the tabs; 3) clicks on the last column of the window; 4) clicks outside of the window.
+// User steps:
+// 1) the user opens two sessions, the second one is selected;
+// 2) clicks on the empty area right of the tabs;
+// 3) clicks on the last column of the window;
+// 4) clicks outside of the window.
 // Expected: the second session stays selected after each click.
 func TestModel_Update_ClickTopRow_EmptyArea(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
@@ -978,8 +1089,10 @@ func TestModel_Update_ClickTopRow_EmptyArea(t *testing.T) {
 }
 
 // In this test we check that only the left button switches sessions.
-// User steps: 1) the user opens two sessions, the second one is selected; 2) clicks the title of the first
-// one with the right button; 3) scrolls the wheel over the title of the first one.
+// User steps:
+// 1) the user opens two sessions, the second one is selected;
+// 2) clicks the title of the first one with the right button;
+// 3) scrolls the wheel over the title of the first one.
 // Expected: the second session stays selected.
 func TestModel_Update_ClickTitle_OnlyLeftButton(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
@@ -995,9 +1108,15 @@ func TestModel_Update_ClickTitle_OnlyLeftButton(t *testing.T) {
 
 // In this test we check that the click on a shortened title selects the session, which means the hit test
 // uses the rendered layout.
-// User steps: 1) the user opens three sessions with long titles in a 30 columns wide window; 2) clicks on the
-// second tab; 3) clicks on the first tab; 4) clicks on the last column of the third tab.
-// Expected: 2) the second session is selected; 3) the first one; 4) the third one.
+// User steps:
+// 1) the user opens three sessions with long titles in a 30 columns wide window;
+// 2) clicks on the second tab;
+// 3) clicks on the first tab;
+// 4) clicks on the last column of the third tab.
+// Expected:
+// 1) after step 2 the second session is selected;
+// 2) after step 3 the first session is selected;
+// 3) after step 4 the third session is selected.
 func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1021,9 +1140,14 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 }
 
 // In this test we check that a click on a tab which is cut off by a narrow window does nothing.
-// User steps: 1) the user opens 12 sessions, the last one is selected; 2) makes the window 10 columns wide,
-// so only the first tab is visible; 3) clicks on the visible tab; 4) clicks outside of the window.
-// Expected: 3) the first session is selected; 4) the selection does not change.
+// User steps:
+// 1) the user opens 12 sessions, the last one is selected;
+// 2) makes the window 10 columns wide, so only the first tab is visible;
+// 3) clicks on the visible tab;
+// 4) clicks outside of the window.
+// Expected:
+// 1) after step 3 the first session is selected;
+// 2) after step 4 the selection does not change.
 func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1043,9 +1167,14 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 
 // In this test we check that a click on a title does not reach any session, and that after the switch
 // the input goes to the newly selected session.
-// User steps: 1) the user opens two sessions which show AAA and BBB; 2) the user clicks the title of the first one;
+// User steps:
+// 1) the user opens two sessions which show AAA and BBB;
+// 2) the user clicks the title of the first one;
 // 3) drags the pointer over the first line of the terminal.
-// Expected: 2) no selection is made, the first session is shown; 3) the selected text is AAA.
+// Expected:
+// 1) after step 2 no selection is made;
+// 2) after step 2 the first session is shown;
+// 3) after step 3 the selected text is AAA.
 func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1086,8 +1215,10 @@ func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 
 // In this test we check which session is selected after the selected first or middle session ends.
 // Scenario: add four sessions, select the second one and end it, select the first one and end it.
-// Expected: after the middle one ends, the previous (first) session is selected; after the first one ends,
-// the new first session (the former third one) is selected. The selected session is focused: it shows the cursor.
+// Expected:
+// 1) after the middle one ends, the previous (first) session is selected;
+// 2) after the first one ends, the new first session (the former third one) is selected;
+// 3) the selected session is focused: it shows the cursor.
 func TestModel_Update_SessionClosed_FirstAndMiddleSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1152,10 +1283,14 @@ func TestModel_Update_SessionClosed_Error(t *testing.T) {
 }
 
 // In this test we check that a session is removed when the user types "exit" in a real process.
-// User steps: 1) the user opens a session which only waits, and a shell session, which is selected;
+// User steps:
+// 1) the user opens a session which only waits, and a shell session, which is selected;
 // 2) types "exit" and presses Enter in the shell.
-// Expected: the shell ends, the terminal-closed message removes it, the first session is selected and the
-// returned command reports the success.
+// Expected:
+// 1) the shell ends;
+// 2) the terminal-closed message removes it;
+// 3) the first session is selected;
+// 4) the returned command reports the success.
 func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1201,10 +1336,16 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 }
 
 // In this test we check that the manager draws the status line of the selected session under the terminal.
-// User steps: 1) the user opens a session with the status text "first status"; 2) opens a second one with
-// the status text "second status"; 3) switches back to the first one with ctrl+pgup.
-// Expected: 1) the last line shows the status text and the hint, the border is above it; 2) the status text of
-// the second session; 3) the status text of the first one. The view always has the height of the window.
+// User steps:
+// 1) the user opens a session with the status text "first status";
+// 2) opens a second one with the status text "second status";
+// 3) switches back to the first one with ctrl+pgup.
+// Expected:
+// 1) after step 1 the last line shows the status text and the hint;
+// 2) the border is above the last line;
+// 3) after step 2 the status text of the second session is shown;
+// 4) after step 3 the status text of the first session is shown;
+// 5) the view always has the height of the window.
 func TestModel_View_StatusLine(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1232,7 +1373,9 @@ func TestModel_View_StatusLine(t *testing.T) {
 // In this test we check that the terminal height is the window height without the top row and the status line,
 // and that the whole view keeps the window height when the window is resized.
 // Scenario: add a session to a 80x24 window, then resize the window to 60x10 and 100x40.
-// Expected: the session is 21 lines high at first (24 - 1 - 2), and the view height always equals the window height.
+// Expected:
+// 1) the session is 21 lines high at first (24 - 1 - 2);
+// 2) the view height always equals the window height.
 func TestModel_View_StatusLine_Heights(t *testing.T) {
 	manager := newManagerWithSession(t)
 	require.Equal(t, 21, lipgloss.Height(manager.Selected().View().Content))
@@ -1248,7 +1391,9 @@ func TestModel_View_StatusLine_Heights(t *testing.T) {
 // In this test we check that a long status text does not wrap, is truncated with "…",
 // and does not change the height of the screen, including when the window width is decreased.
 // Scenario: add a session with a status text which is wider than the window, then shrink the window.
-// Expected: the view height equals the window height, and the status line ends with "…" without exceeding the window width.
+// Expected:
+// 1) the view height equals the window height;
+// 2) the status line ends with "…" without exceeding the window width.
 func TestModel_View_StatusLine_LongText(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1268,9 +1413,12 @@ func TestModel_View_StatusLine_LongText(t *testing.T) {
 }
 
 // In this test we check that mouse events on the status line do not reach the session.
-// User steps: the user presses the left button on the status line text, on the border above it, drags the pointer
-// and releases it.
-// Expected: the session gets no mouse events, so no text is selected and no command is returned.
+// User steps:
+// 1) the user presses the left button on the status line text, on the border above it, drags the pointer and releases it.
+// Expected:
+// 1) the session gets no mouse events;
+// 2) no text is selected;
+// 3) no command is returned.
 func TestModel_Update_MouseOnStatusLine(t *testing.T) {
 	manager := newManagerWithOutput(t)
 
@@ -1283,8 +1431,10 @@ func TestModel_Update_MouseOnStatusLine(t *testing.T) {
 }
 
 // In this test we check that the last line of the terminal can still be selected, right above the status line.
-// User steps: the terminal prints 20 empty lines and then the text "LAST", so the text is on the last terminal
-// line (the screen line 21, because the top row takes the line 0); the user drags the pointer over it.
+// User steps:
+// 1) the terminal prints 20 empty lines and then the text "LAST", so the text is on the last terminal
+// line (the screen line 21, because the top row takes the line 0);
+// 2) the user drags the pointer over it.
 // Expected: the text is selected, because the last terminal line is not covered by the status line.
 func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
@@ -1387,7 +1537,9 @@ func TestModel_Update_TextSelected(t *testing.T) {
 
 // In this test we check that a message from a session which is not in the list is ignored.
 // Scenario: send the text selected message with the identity of a session which does not exist.
-// Expected: no command is returned (nothing is copied), the status line still shows the hint.
+// Expected:
+// 1) no command is returned (nothing is copied);
+// 2) the status line still shows the hint.
 func TestModel_Update_TextSelected_UnknownSession(t *testing.T) {
 	manager := newManagerWithSession(t)
 	unknownID := manager.Selected().ID() + 1000
@@ -1399,10 +1551,15 @@ func TestModel_Update_TextSelected_UnknownSession(t *testing.T) {
 }
 
 // In this test we check that switching to another session does not remove the notice before the timer.
-// User steps: 1) the user opens two sessions; 2) selects text in the second one; 3) presses ctrl+pgup;
-// 4) clicks the title of the second session; 5) the notice time is over.
-// Expected: after steps 2, 3 and 4 the status line shows the notice (with the status text of the selected
-// session); after step 5 the hint is shown.
+// User steps:
+// 1) the user opens two sessions;
+// 2) selects text in the second one;
+// 3) presses ctrl+pgup;
+// 4) clicks the title of the second session;
+// 5) the notice time is over.
+// Expected:
+// 1) after steps 2, 3 and 4 the status line shows the notice (with the status text of the selected session);
+// 2) after step 5 the hint is shown.
 func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
@@ -1433,7 +1590,9 @@ func TestModel_Update_TextSelected_SwitchSessions(t *testing.T) {
 // In this test we check that clicking a tab in the top row is ignored when mouse is disabled.
 // Scenario: mouse is disabled in app state, two sessions are open ("beta" is selected),
 // and the user clicks on "alpha" in the top row.
-// Expected: the click is ignored and "beta" remains selected.
+// Expected:
+// 1) the click is ignored;
+// 2) "beta" remains selected.
 func TestModel_Update_TopRowClick_MouseDisabled(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: false}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)

@@ -79,7 +79,10 @@ func TestUpdate_WindowSizeMsg(t *testing.T) {
 
 // In this test we check that the session renders the terminal only: no status line is drawn.
 // Scenario: create a session with a status text and render it.
-// Expected: the view has the height of the terminal, the status text is available via Status(), but not rendered.
+// Expected:
+// 1) the view has the height of the terminal;
+// 2) the status text is available via Status();
+// 3) the status text is not rendered in the view.
 func TestView_TerminalOnly(t *testing.T) {
 	m, _ := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "hostname")
 	m.SetStatus("mock status")

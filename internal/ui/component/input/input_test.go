@@ -29,7 +29,7 @@ func TestInput_Update_KeyMsg(t *testing.T) {
 
 func TestInput_Update_PasteMsg(t *testing.T) {
 	// In this test we check that the input accepts pasted text when enabled and ignores it when disabled.
-	// Steps:
+	// User steps:
 	// 1) Paste text into the enabled input;
 	// 2) Disable the input and paste text again.
 	// Expected:

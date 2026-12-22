@@ -213,7 +213,7 @@ func TestHandleCopyInputValueShortcut(t *testing.T) {
 func TestUpdate_Paste(t *testing.T) {
 	// In this test we check that pasted text is inserted into the focused input.
 	// Scenario: a new host edit form is open with the title input focused.
-	// Steps:
+	// User steps:
 	// 1) Receive a paste message with the content "pasted-host".
 	// Expected:
 	// 1) The title input contains the pasted text;
@@ -234,7 +234,7 @@ func TestUpdate_Paste(t *testing.T) {
 func TestUpdate_Paste_ReadOnly(t *testing.T) {
 	// In this test we check that a read-only host does not accept pasted text.
 	// Scenario: a host loaded from the SSH config is opened in the edit form.
-	// Steps:
+	// User steps:
 	// 1) Receive a paste message with the content "pasted-host".
 	// Expected:
 	// 1) The input values stay empty;
