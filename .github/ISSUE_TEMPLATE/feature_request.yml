@@ -27,7 +27,7 @@ body:
       placeholder: |
         It would be useful if...
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: additional
