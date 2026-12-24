@@ -71,8 +71,8 @@ func TestModel_AddSession(t *testing.T) {
 func addSession(t *testing.T, manager *Model, title, status string) *session.Model {
 	t.Helper()
 
-	sleepCommand := testutils.Command("sleep")
-	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, title, sleepCommand...)
+	shellCommand := testutils.Command("shell")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, title, shellCommand...)
 	selected := manager.Selected()
 	selected.SetStatus(status)
 
@@ -223,7 +223,7 @@ func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 10)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("sleep")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("shell")...)
 
 	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
 	topRow := strings.Split(manager.View().Content, "\n")[0]
@@ -504,13 +504,13 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	// The first session prints nothing, so a selection routed to it would be empty.
-	sleepCommand := testutils.Command("sleep")
+	shellCommand := testutils.Command("shell")
 	manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"first",
-		sleepCommand...,
+		shellCommand...,
 	)
 	printfCommand := testutils.Command("printf", "BBB\n")
 	secondCmd := manager.AddSession(
@@ -657,11 +657,11 @@ func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
-		"alpha-"+strings.Repeat("a", 40), testutils.Command("sleep")...)
+		"alpha-"+strings.Repeat("a", 40), testutils.Command("shell")...)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
-		"beta-"+strings.Repeat("b", 40), testutils.Command("sleep")...)
+		"beta-"+strings.Repeat("b", 40), testutils.Command("shell")...)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
-		"gamma-"+strings.Repeat("c", 40), testutils.Command("sleep")...)
+		"gamma-"+strings.Repeat("c", 40), testutils.Command("shell")...)
 
 	content := manager.View().Content
 	topRow := topRowOf(manager)
@@ -702,14 +702,14 @@ func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 func TestModel_View_TopRow_ManySessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	sleepCommand := testutils.Command("sleep")
+	shellCommand := testutils.Command("shell")
 	for i := range 12 {
 		manager.AddSession(
 			30,
 			24,
 			constant.ProcessTypeSSHConnect,
 			"session number "+strings.Repeat("x", i),
-			sleepCommand...,
+			shellCommand...,
 		)
 	}
 
@@ -769,13 +769,13 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
-	sleepCommand := testutils.Command("sleep")
+	shellCommand := testutils.Command("shell")
 	manager.AddSession(
 		30,
 		24,
 		constant.ProcessTypeSSHConnect,
 		longTitle,
-		sleepCommand...,
+		shellCommand...,
 	)
 	printfCommand := testutils.Command("printf", "BBB\n")
 	secondCmd := manager.AddSession(
@@ -1125,7 +1125,7 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 	longTitle := strings.Repeat("a long title ", 5)
 	var sessions []*session.Model
 	for range 3 {
-		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("sleep")...)
+		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("shell")...)
 		sessions = append(sessions, manager.Selected())
 	}
 	// Each tab takes a third of the row: 10 columns.
@@ -1155,7 +1155,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 	t.Cleanup(manager.CloseAll)
 	var sessions []*session.Model
 	for range 12 {
-		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", testutils.Command("sleep")...)
+		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", testutils.Command("shell")...)
 		sessions = append(sessions, manager.Selected())
 	}
 	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})

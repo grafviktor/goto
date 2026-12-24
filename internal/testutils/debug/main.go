@@ -10,7 +10,6 @@ import (
 //
 // Usage:
 //
-//	go run ./internal/testutils/debug sleep
 //	go run ./internal/testutils/debug printf $'AAA\nBBB\n'
 //	go run ./internal/testutils/debug shell
 func main() {

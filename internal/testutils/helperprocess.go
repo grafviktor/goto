@@ -10,13 +10,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 )
 
 const (
 	helperProcessMarker = "goto-test-helper"
 
-	helperCommandSleep  = "sleep"
 	helperCommandPrintf = "printf"
 	helperCommandShell  = "shell"
 )
@@ -32,7 +30,7 @@ const (
 //
 // When the test binary is invoked as a helper process, for example:
 //
-//	./session.test -- goto-test-helper sleep
+//	./session.test -- goto-test-helper shell
 //
 // it runs the requested helper command instead of the tests and then exits.
 // Otherwise it returns and the tests run as usual. The test binary is therefore
@@ -54,8 +52,6 @@ func RunHelper(args []string) int {
 	}
 
 	switch args[0] {
-	case helperCommandSleep:
-		sleep()
 	case helperCommandPrintf:
 		return printf(args[1:])
 	case helperCommandShell:
@@ -73,8 +69,8 @@ func RunHelper(args []string) int {
 //
 // Usage example:
 //
-//	sleepCommand := testutils.Command("sleep")
-//	m, err := session.New(80, 24, constant.ProcessTypeSSHConnect, logger, sleepCommand...)
+//	shellCommand := testutils.Command("shell")
+//	m, err := session.New(80, 24, constant.ProcessTypeSSHConnect, logger, shellCommand...)
 //
 //	printfCommand := testutils.Command("printf", "AAA\nBBB\n")
 //	m, err := session.New(80, 24, constant.ProcessTypeSSHConnect, logger, printfCommand...)
@@ -99,12 +95,6 @@ func argsAfterDoubleDash(args []string) []string {
 	return nil
 }
 
-func sleep() {
-	for {
-		time.Sleep(time.Hour)
-	}
-}
-
 func printf(args []string) int {
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(os.Stderr, "printf: not enough arguments")
@@ -117,7 +107,7 @@ func printf(args []string) int {
 	}
 
 	_, _ = os.Stdout.WriteString(args[0])
-	sleep()
+	shell()
 
 	return 0
 }
