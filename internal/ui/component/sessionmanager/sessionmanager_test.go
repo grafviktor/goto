@@ -14,6 +14,7 @@ import (
 
 	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/state"
+	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
 	"github.com/grafviktor/goto/internal/ui/component/session"
 	"github.com/grafviktor/goto/internal/ui/keybindings"
@@ -70,7 +71,8 @@ func TestModel_AddSession(t *testing.T) {
 func addSession(t *testing.T, manager *Model, title, status string) *session.Model {
 	t.Helper()
 
-	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, title, "sleep", "30")
+	sleepCommand := testutils.Command("sleep")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, title, sleepCommand...)
 	selected := manager.Selected()
 	selected.SetStatus(status)
 
@@ -221,7 +223,7 @@ func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 10)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("sleep")...)
 
 	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
 	topRow := strings.Split(manager.View().Content, "\n")[0]
@@ -307,14 +309,13 @@ func newManagerWithOutput(t *testing.T) *Model {
 
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
+	printfCommand := testutils.Command("printf", "AAA\nBBB\nCCC\n")
 	cmd := manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"title",
-		"sh",
-		"-c",
-		"printf 'AAA\nBBB\nCCC\n'; sleep 30",
+		printfCommand...,
 	)
 
 	// Each command waits for the next chunk of the process output.
@@ -457,14 +458,15 @@ func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 }
 
 // In this test we check that only the selected session receives the keyboard input.
-// Scenario: add two sessions which echo the input, type "x" and look at the sessions.
-// Expected: the character is shown by the second (selected) session only.
+// Scenario: add two sessions which stay open, type "x" and look at the sessions.
+// Expected: the character is echoed by the terminal in the second (selected) session only.
 func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "cat")
+	sleepCommand := testutils.Command("sleep")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", sleepCommand...)
 	first := manager.Selected()
-	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", "cat")
+	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", sleepCommand...)
 	second := manager.Selected()
 
 	manager.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
@@ -502,22 +504,21 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	// The first session prints nothing, so a selection routed to it would be empty.
+	sleepCommand := testutils.Command("sleep")
 	manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"first",
-		"sleep",
-		"30",
+		sleepCommand...,
 	)
+	printfCommand := testutils.Command("printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"second",
-		"sh",
-		"-c",
-		"printf 'BBB\n'; sleep 30",
+		printfCommand...,
 	)
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 
@@ -655,9 +656,9 @@ func topRowOf(manager *Model) string {
 func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "alpha-"+strings.Repeat("a", 40), "sleep", "30")
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "beta-"+strings.Repeat("b", 40), "sleep", "30")
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "gamma-"+strings.Repeat("c", 40), "sleep", "30")
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "alpha-"+strings.Repeat("a", 40), testutils.Command("sleep")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "beta-"+strings.Repeat("b", 40), testutils.Command("sleep")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "gamma-"+strings.Repeat("c", 40), testutils.Command("sleep")...)
 
 	content := manager.View().Content
 	topRow := topRowOf(manager)
@@ -698,14 +699,14 @@ func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 func TestModel_View_TopRow_ManySessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
+	sleepCommand := testutils.Command("sleep")
 	for i := range 12 {
 		manager.AddSession(
 			30,
 			24,
 			constant.ProcessTypeSSHConnect,
 			"session number "+strings.Repeat("x", i),
-			"sleep",
-			"30",
+			sleepCommand...,
 		)
 	}
 
@@ -765,22 +766,21 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
+	sleepCommand := testutils.Command("sleep")
 	manager.AddSession(
 		30,
 		24,
 		constant.ProcessTypeSSHConnect,
 		longTitle,
-		"sleep",
-		"30",
+		sleepCommand...,
 	)
+	printfCommand := testutils.Command("printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		30,
 		24,
 		constant.ProcessTypeSSHConnect,
 		longTitle,
-		"sh",
-		"-c",
-		"printf 'BBB\n'; sleep 30",
+		printfCommand...,
 	)
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 	sessionCursor := manager.Selected().View().Cursor
@@ -929,25 +929,23 @@ func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
+	firstPrintfCommand := testutils.Command("printf", "AAA\n")
 	firstCmd := manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"first",
-		"sh",
-		"-c",
-		"printf 'AAA\n'; sleep 30",
+		firstPrintfCommand...,
 	)
 	manager.Selected().SetStatus("status-first")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
+	secondPrintfCommand := testutils.Command("printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"second",
-		"sh",
-		"-c",
-		"printf 'BBB\n'; sleep 30",
+		secondPrintfCommand...,
 	)
 	manager.Selected().SetStatus("status-second")
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
@@ -967,7 +965,7 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 }
 
 // In this test we check that the switch keys are not written to the process and that the newly selected session
-// receives the input. The sessions run "cat", so everything written to them is echoed.
+// receives the input. The sessions stay open and the terminal echoes the typed character.
 // User steps:
 // 1) the user opens two sessions;
 // 2) presses ctrl+pgup to select the first one;
@@ -979,9 +977,10 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", "cat")
+	sleepCommand := testutils.Command("sleep")
+	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", sleepCommand...)
 	first := manager.Selected()
-	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", "cat")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", sleepCommand...)
 	second := manager.Selected()
 
 	manager.Update(ctrlPgUp)
@@ -1123,7 +1122,7 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 	longTitle := strings.Repeat("a long title ", 5)
 	var sessions []*session.Model
 	for range 3 {
-		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, "sleep", "30")
+		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("sleep")...)
 		sessions = append(sessions, manager.Selected())
 	}
 	// Each tab takes a third of the row: 10 columns.
@@ -1153,7 +1152,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 	t.Cleanup(manager.CloseAll)
 	var sessions []*session.Model
 	for range 12 {
-		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sleep", "30")
+		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", testutils.Command("sleep")...)
 		sessions = append(sessions, manager.Selected())
 	}
 	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})
@@ -1178,24 +1177,22 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
+	firstPrintfCommand := testutils.Command("printf", "AAA\n")
 	firstCmd := manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"alpha",
-		"sh",
-		"-c",
-		"printf 'AAA\n'; sleep 30",
+		firstPrintfCommand...,
 	)
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
+	secondPrintfCommand := testutils.Command("printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		80,
 		24,
 		constant.ProcessTypeSSHConnect,
 		"beta",
-		"sh",
-		"-c",
-		"printf 'BBB\n'; sleep 30",
+		secondPrintfCommand...,
 	)
 	waitForText(t, manager.Selected(), secondCmd, "BBB")
 
@@ -1284,10 +1281,10 @@ func TestModel_Update_SessionClosed_Error(t *testing.T) {
 
 // In this test we check that a session is removed when the user types "exit" in a real process.
 // User steps:
-// 1) the user opens a session which only waits, and a shell session, which is selected;
-// 2) types "exit" and presses Enter in the shell.
+// 1) the user opens a session which only waits, and a session which exits on input, which is selected;
+// 2) types "exit" and presses Enter in the second session.
 // Expected:
-// 1) the shell ends;
+// 1) the second session ends;
 // 2) the terminal-closed message removes it;
 // 3) the first session is selected;
 // 4) the returned command reports the success.
@@ -1295,7 +1292,8 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
-	shellCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "shell", "sh")
+	shellCommand := testutils.Command("shell")
+	shellCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "shell", shellCommand...)
 	shell := manager.Selected()
 
 	for _, key := range []tea.KeyPressMsg{
@@ -1439,8 +1437,8 @@ func TestModel_Update_MouseOnStatusLine(t *testing.T) {
 func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	script := "i=0; while [ $i -lt 20 ]; do echo; i=$((i+1)); done; printf 'LAST'; sleep 30"
-	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", "sh", "-c", script)
+	printfCommand := testutils.Command("printf", strings.Repeat("\n", 20)+"LAST")
+	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", printfCommand...)
 	waitForText(t, manager.Selected(), cmd, "LAST")
 
 	selection := dragMouse(manager, 0, 3, 21)

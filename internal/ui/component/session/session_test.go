@@ -98,7 +98,8 @@ func TestView_TerminalOnly(t *testing.T) {
 // Scenario: start a session with a long-running command.
 // Expected: PID() returns a positive number.
 func TestPID(t *testing.T) {
-	m, err := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, "sleep", "30")
+	sleepCommand := testutils.Command("sleep")
+	m, err := New(80, 24, constant.ProcessTypeSSHConnect, &mocklogger.Logger{}, sleepCommand...)
 	require.NoError(t, err)
 	t.Cleanup(m.Close)
 
