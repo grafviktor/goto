@@ -50,7 +50,7 @@ func RunHelperProcessIfRequested() {
 // It is used by the test binary and by the debug command in internal/testutils/debug.
 func RunHelper(args []string) int {
 	if len(args) == 0 {
-		return 2
+		return 1
 	}
 
 	switch args[0] {
@@ -62,7 +62,7 @@ func RunHelper(args []string) int {
 		shell()
 	default:
 		_, _ = fmt.Fprintf(os.Stderr, "unknown helper command %q\n", args[0])
-		return 2
+		return 1
 	}
 
 	return 0
@@ -108,12 +108,12 @@ func sleep() {
 func printf(args []string) int {
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(os.Stderr, "printf: not enough arguments")
-		return 2
+		return 1
 	}
 
 	if len(args) > 1 {
 		_, _ = fmt.Fprintln(os.Stderr, "printf: too many arguments")
-		return 2
+		return 1
 	}
 
 	_, _ = os.Stdout.WriteString(args[0])

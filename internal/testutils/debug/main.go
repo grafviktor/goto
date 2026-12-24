@@ -1,4 +1,4 @@
-package main //nolint:godot
+package main
 
 import (
 	"os"

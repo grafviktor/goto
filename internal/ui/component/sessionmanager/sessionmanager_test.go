@@ -656,9 +656,12 @@ func topRowOf(manager *Model) string {
 func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "alpha-"+strings.Repeat("a", 40), testutils.Command("sleep")...)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "beta-"+strings.Repeat("b", 40), testutils.Command("sleep")...)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, "gamma-"+strings.Repeat("c", 40), testutils.Command("sleep")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
+		"alpha-"+strings.Repeat("a", 40), testutils.Command("sleep")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
+		"beta-"+strings.Repeat("b", 40), testutils.Command("sleep")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
+		"gamma-"+strings.Repeat("c", 40), testutils.Command("sleep")...)
 
 	content := manager.View().Content
 	topRow := topRowOf(manager)
