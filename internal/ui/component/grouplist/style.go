@@ -24,14 +24,19 @@ type styles struct {
 
 	// Margins for the whole UI component.
 	componentMargins lipgloss.Style
+
+	// footer draws a border above the key shortcuts.
+	footer lipgloss.Style
+
+	selectedTitle lipgloss.Style
 }
 
 func defaultStyles() styles {
 	themeSettings := theme.Get().Styles
 
 	return styles{
-		componentMargins:     lipgloss.NewStyle().Margin(1, 2, 1, 0), //nolint:mnd // magic nums are OK for styles
 		filterInput:          themeSettings.ListExtra.FilterInput,
+		footer:               themeSettings.ListExtra.Footer,
 		help:                 themeSettings.ListHelp,
 		list:                 themeSettings.List,
 		listDelegate:         themeSettings.ListDelegate,
@@ -39,5 +44,6 @@ func defaultStyles() styles {
 		paginatorActiveDot:   themeSettings.ListExtra.PaginatorActiveDot,
 		paginatorInactiveDot: themeSettings.ListExtra.PaginatorInactiveDot,
 		prompt:               themeSettings.ListExtra.Prompt,
+		selectedTitle:        themeSettings.ListExtra.SelectedTitle,
 	}
 }

@@ -64,6 +64,7 @@ Sleep 100ms
 
 # And now let's quit from the app
 Type "q"
+Type "y"
 
 Type "gg -f temp --set-theme nord"
 Enter
@@ -75,4 +76,5 @@ Enter
 Sleep 100ms
 # And quit from the app again
 Type "q"
+Type "y"
 Sleep 100ms

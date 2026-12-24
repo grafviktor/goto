@@ -1,0 +1,7 @@
+enable_embedded_terminal: true
+selected_group_name: beta group
+enable_mouse: false
+screen_layout: description
+selected_host_index: 2
+enable_ssh_config: false
+theme: default

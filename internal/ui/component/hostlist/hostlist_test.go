@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -619,6 +621,28 @@ func TestUpdate_TeaSizeMsg(t *testing.T) {
 	require.Positive(t, model.Width())
 }
 
+func TestView_RenderedWidthStaysWithinWindow(t *testing.T) {
+	model := newMockModel(false)
+	// A long title is truncated inside the list. The shortcut row is what used
+	// to spill out and pull every other row with it.
+	model.Title = strings.Repeat("ssh user@very-long-host ", 8)
+
+	for _, width := range []int{36, 48, 63, 80, 128} {
+		model.Update(tea.WindowSizeMsg{Width: width, Height: 18})
+		got := lipgloss.Width(model.View().Content)
+		require.LessOrEqual(t, got, width, "window %d", width)
+	}
+
+	model.Update(tea.WindowSizeMsg{Width: 63, Height: 18})
+	narrow := utils.StripStyles(model.View().Content)
+	require.NotContains(t, narrow, "? more")
+
+	model.Update(tea.WindowSizeMsg{Width: 160, Height: 24})
+	wide := utils.StripStyles(model.View().Content)
+	require.Contains(t, wide, "quit")
+	require.Contains(t, wide, "? more")
+}
+
 func TestUpdate_HostSSHConfigLoaded(t *testing.T) {
 	// Test that host receives SSH expectedConfig once HostConfigLoaded message is dispatched
 	lm := *newMockModel(false)
@@ -863,6 +887,22 @@ func Test_handleKeyboardEvent_clearFilter(t *testing.T) {
 	require.Len(t, model.VisibleItems(), 3)
 	require.Equal(t, list.Unfiltered, model.FilterState())
 	require.Equal(t, "Mock Host 2", model.SelectedItem().(ListItemHost).Title())
+}
+
+// In this test we check that when the user presses "q" in the host list, the app asks whether
+// it should close, and that "Y" confirms and quits.
+func Test_HandleKeyboardEvent_Q(t *testing.T) {
+	// If press "q", the app should ask the user whether it wants to close the program.
+	model := newMockModel(false)
+	model.Init()
+
+	_, cmd := model.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	require.Nil(t, cmd)
+	require.Equal(t, modeCloseApp, model.mode)
+	require.Equal(t, "close app? (y/N)", utils.StripStyles(model.Title))
+
+	_, cmd = model.Update(tea.KeyPressMsg{Code: 'Y', Text: "Y"})
+	require.IsType(t, tea.QuitMsg{}, cmd())
 }
 
 func Test_handleKeyboardEvent_selectGroup(t *testing.T) {
@@ -1161,7 +1201,7 @@ func Test_handleMouseMsg(t *testing.T) {
 func Test_focusItem(t *testing.T) {
 	var model *Model
 	itemHeight := 3
-	headerHeight := 5
+	headerHeight := 4
 	beforeEach := func() {
 		model = newMockModel(false)
 		model.SetHeight(15) // Required to display more than one item on the first page
@@ -1185,7 +1225,7 @@ func Test_focusItem(t *testing.T) {
 
 	t.Run("Click above the first item must be ignored", func(t *testing.T) {
 		beforeEach()
-		cmd := model.focusItem(4) // Click above the first item, assuming header height is 4.
+		cmd := model.focusItem(3) // Click above the first item, assuming header height is 4.
 		require.Nil(t, cmd)
 	})
 
@@ -1323,14 +1363,14 @@ func Test_itemAt(t *testing.T) {
 		model.SetHeight(15) // Required to display more than one item on the first page.
 	}
 
-	// Header offset is 4. The list has 3 items loaded from the database. In compact mode, each item has a height of 1.
+	// Header offset is 3. The list has 3 items loaded from the database. In compact mode, each item has a height of 1.
 	// Therefore, the host range is from 5 to 7. If click is below 5, it should return -1. If click is above 7, it should also return -1.
 	t.Run("In compact mode", func(t *testing.T) {
 		t.Run("Click above the first item must return negative index", func(t *testing.T) {
 			beforeEach()
 			model.onToggleLayout()
 			require.Equal(t, constant.ScreenLayoutCompact, model.appState.ScreenLayout)
-			index := model.itemAt(4)
+			index := model.itemAt(3)
 			require.Equal(t, -1, index)
 		})
 
@@ -1338,7 +1378,7 @@ func Test_itemAt(t *testing.T) {
 			beforeEach()
 			model.onToggleLayout()
 			require.Equal(t, constant.ScreenLayoutCompact, model.appState.ScreenLayout)
-			index := model.itemAt(5)
+			index := model.itemAt(4)
 			require.Equal(t, 0, index)
 		})
 
@@ -1346,7 +1386,7 @@ func Test_itemAt(t *testing.T) {
 			beforeEach()
 			model.onToggleLayout()
 			require.Equal(t, constant.ScreenLayoutCompact, model.appState.ScreenLayout)
-			index := model.itemAt(6)
+			index := model.itemAt(5)
 			require.Equal(t, 1, index)
 		})
 
@@ -1359,30 +1399,30 @@ func Test_itemAt(t *testing.T) {
 		})
 	})
 
-	// Header offset is 4. The list has 3 items loaded from the database. In default mode, each item has a height of 3.
-	// Therefore, the host range is from 5 to 13. If click is below 5, it should return -1. If click is above 13, it should also return -1.
+	// Header offset is 3. The list has 3 items loaded from the database. In default mode, each item has a height of 3.
+	// Therefore, the host range is from 4 to 13. If click is below 4, it should return -1. If click is above 13, it should also return -1.
 	t.Run("In default mode", func(t *testing.T) {
 		t.Run("Click above the first item must return negative index", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(4)
+			index := model.itemAt(3)
 			require.Equal(t, -1, index)
 		})
 
 		t.Run("Click on the first item must return index 0", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(5)
+			index := model.itemAt(4)
 			require.Equal(t, 0, index)
 		})
 
 		t.Run("Click on the second item must return index 1", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(8)
+			index := model.itemAt(7)
 			require.Equal(t, 1, index)
 		})
 
 		t.Run("Click below the last item must return negative index", func(t *testing.T) {
 			beforeEach()
-			index := model.itemAt(14)
+			index := model.itemAt(13)
 			require.Equal(t, -1, index)
 		})
 	})

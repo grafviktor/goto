@@ -20,6 +20,7 @@ import (
 	hostModel "github.com/grafviktor/goto/internal/model/host"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	uiutils "github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -95,6 +96,8 @@ func New(_ context.Context, storage storage.HostStorage, appState *state.State, 
 	// Setup styles.
 	styles := defaultStyles()
 	model.Styles = styles.list
+	model.Styles.Title = styles.selectedTitle
+	model.Styles.HelpStyle = styles.footer
 	filterStyles := model.FilterInput.Styles()
 	filterStyles.Focused.Prompt = styles.prompt
 	filterStyles.Focused.Text = styles.filterInput
@@ -175,6 +178,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Triggers immediately after app start because we render this component by default
 		h, v := m.styles.componentMargins.GetFrameSize()
 		m.SetSize(msg.Width-h, msg.Height-v)
+		m.limitHelpWidth()
+		// SetSize paginated with the full help width. Paginate again with the limited one.
+		m.SetShowHelp(m.ShowHelp())
 		m.logger.Debug("[UI] Set host list size: %d %d", m.Width(), m.Height())
 		return m, nil
 	case msgHostSSHConfigLoadWait:
@@ -213,31 +219,9 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 
 	switch {
 	case m.SettingFilter():
-		m.logger.Debug("[UI] Process key message when in filter mode")
-		// If filter is enabled, we should not handle any keyboard messages,
-		// as it should be done by filter component.
-		if key.Matches(msg, m.KeyMap.AcceptWhileFiltering) {
-			// When user presses enter key while in filter mode, we should load SSH config.
-			m.logger.Debug("[UI] Focus item while in filter mode")
-			return tea.Sequence(m.updateChildModel(msg), m.onFocusChanged())
-		} else if key.Matches(msg, m.KeyMap.CancelWhileFiltering) {
-			// When user presses Escape key while in filter mode without accepting filter results.
-			// Be aware that focus will be set to the first item from the search results, though we haven't
-			// selected it explicitly.
-			m.logger.Debug("[UI] Clear and exit filter mode")
-
-			if hostItem, ok := m.SelectedItem().(ListItemHost); ok {
-				selectedID := hostItem.ID
-				return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
-			}
-		}
-		m.logger.Debug("[UI] The host filter handles key %q.", msg.String())
-		return m.updateChildModel(msg)
+		return m.handleFilterModeKeyEvent(msg)
 	case key.Matches(msg, m.Model.KeyMap.ClearFilter):
-		// When user clears the host filter, child model resets the focus. Explicitly set focus on previously selected item.
-		selectedID := m.SelectedItem().(ListItemHost).ID //nolint:errcheck // SelectedItem always returns ListItemHost
-		m.logger.Debug("[UI] Clear the filter and restore focus to host id %d.", selectedID)
-		return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
+		return m.handleClearFilterKey(msg)
 	case m.mode != modeDefault:
 		// Handle key event when some mode is enabled. For instance "removeMode".
 		m.logger.Debug("[UI] Handle key %q in %s mode.", msg.String(), m.mode)
@@ -267,13 +251,52 @@ func (m *Model) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
 		m.logger.Debug("[UI] Toggle the host list layout.")
 		return m.onToggleLayout()
 	case msg.Key().Code == tea.KeyEsc:
-		m.logger.Debug("[UI] Receive Escape key. Ask user for confirmation to close the app.")
-		m.enterCloseAppMode()
-		return nil
+		return m.handleCloseAppKey(msg)
+	case msg.Keystroke() == "q":
+		return m.handleCloseAppKey(msg)
 	default:
 		cmd := m.updateChildModel(msg)
 		return tea.Sequence(cmd, m.onFocusChanged())
 	}
+}
+
+// handleFilterModeKeyEvent handles keyboard events when in filter mode.
+func (m *Model) handleFilterModeKeyEvent(msg tea.KeyPressMsg) tea.Cmd {
+	m.logger.Debug("[UI] Process key message when in filter mode")
+	// If filter is enabled, we should not handle any keyboard messages,
+	// as it should be done by filter component.
+	if key.Matches(msg, m.KeyMap.AcceptWhileFiltering) {
+		// When user presses enter key while in filter mode, we should load SSH config.
+		m.logger.Debug("[UI] Focus item while in filter mode")
+		return tea.Sequence(m.updateChildModel(msg), m.onFocusChanged())
+	} else if key.Matches(msg, m.KeyMap.CancelWhileFiltering) {
+		// When user presses Escape key while in filter mode without accepting filter results.
+		// Be aware that focus will be set to the first item from the search results, though we haven't
+		// selected it explicitly.
+		m.logger.Debug("[UI] Clear and exit filter mode")
+
+		if hostItem, ok := m.SelectedItem().(ListItemHost); ok {
+			selectedID := hostItem.ID
+			return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
+		}
+	}
+	m.logger.Debug("[UI] The host filter handles key %q.", msg.String())
+	return m.updateChildModel(msg)
+}
+
+// handleClearFilterKey handles the ClearFilter key event.
+func (m *Model) handleClearFilterKey(msg tea.KeyPressMsg) tea.Cmd {
+	// When user clears the host filter, child model resets the focus. Explicitly set focus on previously selected item.
+	selectedID := m.SelectedItem().(ListItemHost).ID //nolint:errcheck // SelectedItem always returns ListItemHost
+	m.logger.Debug("[UI] Clear the filter and restore focus to host id %d.", selectedID)
+	return tea.Sequence(m.updateChildModel(msg), m.selectHostByID(selectedID))
+}
+
+// handleCloseAppKey handles the Escape and 'q' key events for closing the app.
+func (m *Model) handleCloseAppKey(keyMsg tea.KeyPressMsg) tea.Cmd {
+	m.logger.Debug("[UI] Receive %s key. Ask user for confirmation to close the app.", keyMsg.Key().String())
+	m.enterCloseAppMode()
+	return nil
 }
 
 func (m *Model) handleMouseMsg(msg tea.MouseMsg) tea.Cmd {
@@ -408,7 +431,45 @@ func (m *Model) itemAt(mousePositionY int) int {
 }
 
 func (m *Model) View() tea.View {
-	return tea.NewView(m.styles.componentMargins.Render(m.Model.View()))
+	// Keep the shortcut row inside the list. See limitHelpWidth.
+	m.limitHelpWidth()
+	m.fitTitleWidth()
+	view := m.Model.View()
+	if m.FilterState() != list.Filtering {
+		view = uiutils.FixListTitleStyleBug(view, m.styles.list.Title)
+	}
+	return tea.NewView(m.styles.componentMargins.Render(view))
+}
+
+// fitTitleWidth stretches the title bar across the full list width to match the session manager.
+func (m *Model) fitTitleWidth() {
+	width := m.Width()
+	if width < 1 {
+		return
+	}
+
+	style := m.styles.list.TitleBar
+	if m.FilterState() != list.Filtering {
+		style = style.
+			Background(m.styles.list.Title.GetBackground()).
+			Width(width).
+			MaxWidth(width)
+	}
+	m.Styles.TitleBar = style
+}
+
+// limitHelpWidth stops the shortcut row from stretching the host list.
+// Without this fix, help line is longer than component width. It breaks
+// split view mode.
+func (m *Model) limitHelpWidth() {
+	width := m.Width()
+	if width < 1 {
+		return
+	}
+
+	inner := max(width-m.Styles.HelpStyle.GetHorizontalFrameSize(), 1)
+	uiutils.FixHelpModelWidth(&m.Help, m.Model, inner)
+	m.Styles.HelpStyle = m.Styles.HelpStyle.Width(width).MaxWidth(width)
 }
 
 func (m *Model) updateChildModel(msg tea.Msg) tea.Cmd {
@@ -977,7 +1038,7 @@ func (m *Model) SetTitle(title string) {
 }
 
 func (m *Model) resetTitleStyle() {
-	m.Styles.Title = m.styles.list.Title
+	m.Styles.Title = m.styles.selectedTitle
 }
 
 func (m *Model) displayNotificationMsg(msg string) tea.Cmd {

@@ -9,4 +9,4 @@ Type "gg -f temp"
 Enter
 Sleep 100ms
 Type "q"
-Enter
+Type "y"

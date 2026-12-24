@@ -32,3 +32,4 @@ Type "d" # ask delete "network host (3)"
 Type "y" # say "yes" to "network host (3)"
 Sleep 100ms
 Type "q"
+Type "y"

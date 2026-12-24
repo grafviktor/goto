@@ -33,4 +33,5 @@ Ctrl+S
 Sleep 100ms
 
 Type "q"
+Type "y"
 Sleep 100ms

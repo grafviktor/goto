@@ -1,0 +1,7 @@
+enable_embedded_terminal: false
+selected_group_name: ssh_config
+enable_mouse: false
+screen_layout: description
+selected_host_index: 3
+enable_ssh_config: true
+theme: default

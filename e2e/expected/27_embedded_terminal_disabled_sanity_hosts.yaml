@@ -1,0 +1,15 @@
+- host:
+    address: 127.0.0.1
+    description: alpha description
+    group: alpha group
+    title: alpha
+- host:
+    address: 127.0.0.20
+    description: beta two edited description
+    group: beta group
+    title: beta two
+- host:
+    address: 127.0.0.4
+    description: gamma description
+    group: gamma group
+    title: gamma

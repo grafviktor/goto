@@ -22,6 +22,7 @@ import (
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
 	"github.com/grafviktor/goto/internal/ui/component/input"
+	uiutils "github.com/grafviktor/goto/internal/ui/component/utils"
 	"github.com/grafviktor/goto/internal/ui/message"
 	"github.com/grafviktor/goto/internal/utils"
 )
@@ -128,6 +129,7 @@ type EditModel struct {
 	ready        bool
 	title        string
 	viewport     viewport.Model
+	width        int
 	debounceTag  int
 	styles       styles
 }
@@ -223,6 +225,9 @@ func (m *EditModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		cmd = m.handleKeyboardEvent(msg)
 		m.viewport.SetContent(m.inputsView())
+	case tea.PasteMsg:
+		cmd = m.handlePaste(msg)
+		m.viewport.SetContent(m.inputsView())
 	case tea.MouseMsg:
 		cmd = m.handleMouseMsg(msg)
 		m.viewport.SetContent(m.inputsView())
@@ -254,6 +259,21 @@ func (m *EditModel) View() tea.View {
 	viewPortContent := m.viewport.View()
 	viewContent := fmt.Sprintf("%s\n%s\n%s", m.headerView(), viewPortContent, m.helpView())
 	return tea.NewView(viewContent)
+}
+
+func (m *EditModel) handlePaste(msg tea.PasteMsg) tea.Cmd {
+	if m.host.IsReadOnly() {
+		m.logger.Debug("[UI] Received a paste event. Cannot modify a readonly host.")
+		return m.displayNotificationMsg("host loaded from SSH config is readonly")
+	}
+
+	m.title = defaultTitle
+	cmd := m.focusedInputProcessKeyEvent(msg)
+	if m.focusedInput == inputAddress || m.focusedInput == inputTitle {
+		m.updateInputFields()
+	}
+
+	return cmd
 }
 
 func (m *EditModel) handleKeyboardEvent(msg tea.KeyPressMsg) tea.Cmd {
@@ -434,16 +454,20 @@ func (m *EditModel) focusedInputProcessKeyEvent(msg tea.Msg) tea.Cmd {
 }
 
 func (m *EditModel) updateViewPort(msg tea.Msg) {
-	headerHeight := lipgloss.Height(m.headerView())
-	helpMenuHeight := lipgloss.Height(m.helpView())
-
 	if !m.ready {
 		m.ready = true
+		m.width = m.appState.Width
+		headerHeight := lipgloss.Height(m.headerView())
+		helpMenuHeight := lipgloss.Height(m.helpView())
 		m.viewport = viewport.New(
 			viewport.WithWidth(m.appState.Width),
 			viewport.WithHeight(m.appState.Height-headerHeight-helpMenuHeight))
 		m.viewport.SetContent(m.inputsView())
 	} else if resizeMsg, ok := msg.(tea.WindowSizeMsg); ok {
+		// The help menu is cut to the component width, so its height depends on the width.
+		m.width = resizeMsg.Width
+		headerHeight := lipgloss.Height(m.headerView())
+		helpMenuHeight := lipgloss.Height(m.helpView())
 		m.viewport.SetWidth(resizeMsg.Width)
 		m.viewport.SetHeight(resizeMsg.Height - headerHeight - helpMenuHeight)
 		m.logger.Debug("[UI] Set edit host viewport size: %d %d", m.viewport.Width(), m.viewport.Height())
@@ -642,11 +666,25 @@ func (m *EditModel) inputsView() string {
 }
 
 func (m *EditModel) headerView() string {
-	return m.styles.title.Render(m.title)
+	title := m.styles.selectedTitle.Render(m.title)
+	barStyle := m.styles.title.Padding(0)
+	if m.width > 0 {
+		barStyle = barStyle.Width(m.width).MaxWidth(m.width).MaxHeight(1)
+	}
+
+	return barStyle.Render(title)
 }
 
 func (m *EditModel) helpView() string {
-	return m.styles.keyMap.Render(m.help.View(m.keyMap))
+	style := m.styles.keyMap
+	if m.width > 0 {
+		// Keep the shortcuts on a single row within the component width, hide those which do not fit.
+		// See also the same logic in the host list and the group list components.
+		uiutils.FixHelpModelWidth(&m.help, m.keyMap, max(m.width-style.GetHorizontalFrameSize(), 1))
+		style = style.Width(m.width).MaxWidth(m.width)
+	}
+
+	return style.Render(m.help.View(m.keyMap))
 }
 
 func (m *EditModel) SetTitle(title string) {

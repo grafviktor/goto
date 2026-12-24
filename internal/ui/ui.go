@@ -7,7 +7,12 @@ import (
 
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
+	"github.com/grafviktor/goto/internal/ui/component/root"
 )
+
+type iLogger interface {
+	Error(format string, args ...any)
+}
 
 // Start - starts UI subsystem of the application. *state.ApplicationState should be substituted
 // with interface type which would have getters and setters for appropriate fields, without doing it
@@ -18,8 +23,11 @@ func Start(ctx context.Context, storage storage.HostStorage, appState *state.Sta
 		return ctx.Err()
 	}
 
-	uiComponent := New(ctx, storage, appState, appState.Logger)
+	uiComponent := root.New(ctx, storage, appState, appState.Logger)
 	p := tea.NewProgram(&uiComponent)
+	// The program loop can end in many ways (Ctrl+C, 'q' in a list, an error),
+	// but running embedded SSH sessions must be stopped in all of them.
+	defer uiComponent.Close()
 
 	appState.Logger.Debug("[UI] Start user interface")
 	if _, err := p.Run(); err != nil {
@@ -29,9 +37,9 @@ func Start(ctx context.Context, storage storage.HostStorage, appState *state.Sta
 	// There is no way to return error from Bubble Tea application,
 	// so we need to read error right from the model object to check
 	// if application closed with error or not.
-	if uiComponent.exitError != nil {
-		appState.Logger.Error("[UI] Application closed with error: %v", uiComponent.exitError)
-		return uiComponent.exitError
+	if err := uiComponent.ExitError(); err != nil {
+		appState.Logger.Error("[UI] Application closed with error: %v", err)
+		return err
 	}
 
 	return nil

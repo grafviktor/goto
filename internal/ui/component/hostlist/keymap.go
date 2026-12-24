@@ -154,7 +154,7 @@ func (k *keyMap) ShortHelp() []key.Binding {
 }
 
 func (k *keyMap) FullHelp() []key.Binding {
-	return []key.Binding{
+	bindings := []key.Binding{
 		k.connect,
 		k.append,
 		k.clone,
@@ -164,4 +164,5 @@ func (k *keyMap) FullHelp() []key.Binding {
 		k.copyID,
 		k.toggleLayout,
 	}
+	return bindings
 }

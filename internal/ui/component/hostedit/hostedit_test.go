@@ -210,6 +210,47 @@ func TestHandleCopyInputValueShortcut(t *testing.T) {
 	assert.Equal(t, "test123456", model.inputs[inputAddress].Value())
 }
 
+func TestUpdate_Paste(t *testing.T) {
+	// In this test we check that pasted text is inserted into the focused input.
+	// Scenario: a new host edit form is open with the title input focused.
+	// User steps:
+	// 1) Receive a paste message with the content "pasted-host".
+	// Expected:
+	// 1) The title input contains the pasted text;
+	// 2) The address input contains the same text because title is propagated for a new host;
+	// 3) The host model is updated with both values.
+	model := New(context.TODO(), testutils.NewMockStorage(true), MockAppState(), &mocklogger.Logger{})
+	require.Equal(t, inputTitle, model.focusedInput)
+	require.Empty(t, model.inputs[inputTitle].Value())
+
+	model.Update(tea.PasteMsg{Content: "pasted-host"})
+
+	require.Equal(t, "pasted-host", model.inputs[inputTitle].Value())
+	require.Equal(t, "pasted-host", model.inputs[inputAddress].Value())
+	require.Equal(t, "pasted-host", model.host.Title)
+	require.Equal(t, "pasted-host", model.host.Address)
+}
+
+func TestUpdate_Paste_ReadOnly(t *testing.T) {
+	// In this test we check that a read-only host does not accept pasted text.
+	// Scenario: a host loaded from the SSH config is opened in the edit form.
+	// User steps:
+	// 1) Receive a paste message with the content "pasted-host".
+	// Expected:
+	// 1) The input values stay empty;
+	// 2) The form displays a notification that the host is read-only.
+	storage := testutils.NewMockStorage(false)
+	storage.Hosts[0].StorageType = constant.HostStorageType.SSHConfig
+	model := New(context.TODO(), storage, MockAppState(), &mocklogger.Logger{})
+
+	_, cmd := model.Update(tea.PasteMsg{Content: "pasted-host"})
+
+	require.NotNil(t, cmd)
+	require.Empty(t, model.inputs[inputTitle].Value())
+	require.Empty(t, model.inputs[inputAddress].Value())
+	require.Equal(t, "host loaded from SSH config is readonly", model.title)
+}
+
 func TestUpdate_HostSSHConfigLoaded(t *testing.T) {
 	// Test that when the model receives HostSSHConfigLoaded message,
 	// the input placeholders are updated with the values from the SSH config.

@@ -23,6 +23,7 @@ func TestNew(t *testing.T) {
 	require.False(t, model.KeyMap.Quit.Enabled())
 	require.False(t, model.KeyMap.ForceQuit.Enabled())
 	require.Equal(t, "select group", model.Title)
+	require.Equal(t, model.styles.selectedTitle.Render("select group"), model.Styles.Title.Render("select group"))
 }
 
 func TestInit(t *testing.T) {
@@ -101,19 +102,16 @@ func Test_handleKeyboardEvent(t *testing.T) {
 
 	t.Run("Quit app keyboard event test", func(t *testing.T) {
 		tests := map[string]struct {
-			keyMsg          tea.KeyPressMsg
 			isFilterEnabled bool
-			expectCmd       tea.Cmd
+			expectMode      string
 		}{
 			"Type 'q'": {
-				keyMsg:          tea.KeyPressMsg{Code: 'q'},
 				isFilterEnabled: false,
-				expectCmd:       tea.Quit,
+				expectMode:      modeCloseApp,
 			},
 			"Type 'q' when filtering groups": {
-				keyMsg:          tea.KeyPressMsg{Code: 'q'},
 				isFilterEnabled: true,
-				expectCmd:       nil,
+				expectMode:      modeDefault,
 			},
 		}
 
@@ -126,15 +124,72 @@ func Test_handleKeyboardEvent(t *testing.T) {
 				if tt.isFilterEnabled {
 					listModel.SetFilterState(list.Filtering)
 				}
-				cmd := listModel.handleKeyboardEvent(tt.keyMsg)
-				if tt.expectCmd == nil {
-					require.Nil(t, cmd)
-				} else {
-					require.Equal(t, tt.expectCmd(), cmd())
-				}
+
+				// The app is never closed immediately, so no command is expected.
+				cmd := listModel.handleKeyboardEvent(tea.KeyPressMsg{Code: 'q', Text: "q"})
+				require.Nil(t, cmd)
+				require.Equal(t, tt.expectMode, listModel.mode)
 			})
 		}
 	})
+}
+
+// In this test we check that the group list asks for a confirmation before closing the app.
+// User steps:
+// 1) Press "q";
+// 2) Press "y" or "Y".
+// Expected:
+// 1) after step 1 the title becomes "close app? (y/N)";
+// 2) after step 1 the app is not closed;
+// 3) after step 2 the group list returns tea.Quit;
+// 4) after step 2 the title is restored.
+func TestUpdate_QuitConfirmed(t *testing.T) {
+	for _, confirmKey := range []rune{'y', 'Y'} {
+		listModel := newMockModel(false)
+		listModel.loadItems()
+
+		_, cmd := listModel.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+		require.Nil(t, cmd)
+		require.Equal(t, modeCloseApp, listModel.mode)
+		require.Equal(t, "close app? (y/N)", listModel.Title)
+
+		_, cmd = listModel.Update(tea.KeyPressMsg{Code: confirmKey, Text: string(confirmKey)})
+		require.Equal(t, tea.Quit(), cmd())
+		require.Equal(t, modeDefault, listModel.mode)
+		require.Equal(t, "select group", listModel.Title)
+	}
+}
+
+// In this test we check that any key except "y" cancels the close app confirmation.
+// User steps:
+// 1) Press "q";
+// 2) Press "n", Esc or Down.
+// Expected:
+// 1) after step 1 the title becomes "close app? (y/N)";
+// 2) after step 2 the mode and the title are restored;
+// 3) after step 2 nothing is dispatched;
+// 4) after step 2 the cancelling key is not handled by the list (the selection does not move).
+func TestUpdate_QuitCancelled(t *testing.T) {
+	cancelKeys := []tea.KeyPressMsg{
+		{Code: 'n', Text: "n"},
+		{Code: tea.KeyEsc},
+		{Code: tea.KeyDown},
+	}
+
+	for _, cancelKey := range cancelKeys {
+		listModel := newMockModel(false)
+		listModel.loadItems()
+		selectedBefore := listModel.Index()
+
+		listModel.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+		require.Equal(t, modeCloseApp, listModel.mode)
+
+		_, cmd := listModel.Update(cancelKey)
+		require.Nil(t, cmd)
+		require.Equal(t, modeDefault, listModel.mode)
+		require.Equal(t, "select group", listModel.Title)
+		require.Equal(t, selectedBefore, listModel.Index())
+	}
 }
 
 func Test_handleSelectGroup(t *testing.T) {
@@ -251,13 +306,15 @@ func TestLoadItems(t *testing.T) {
 func Test_handleMouseMsg(t *testing.T) {
 	mouseMsg := tea.MouseClickMsg{
 		Button: tea.MouseLeft,
-		// A hack - we must simulate a click below hostlist header. I just know that header's height is 4.
+		// A hack - we must simulate a click below hostlist header.
+		// I just know that header's height is 4, so we click under it.
 		Y: 5,
 	}
 
 	var model *Model
 	beforeEach := func() {
 		model = newMockModel(false)
+		model.SetHeight(10)
 		model.loadItems()
 	}
 
@@ -279,7 +336,7 @@ func Test_handleMouseMsg(t *testing.T) {
 	t.Run("Finally grouplist receives left mouse click and returns some tea.Cmd", func(t *testing.T) {
 		beforeEach()
 		cmd := model.handleMouseMsg(mouseMsg)
-		require.NotNil(t, cmd) // Failing because there is no visible items in the list. Requires debugging.
+		require.NotNil(t, cmd)
 	})
 }
 
@@ -303,7 +360,7 @@ func Test_focusItem(t *testing.T) {
 
 	t.Run("Click above the first item must be ignored", func(t *testing.T) {
 		beforeEach()
-		cmd := model.focusItem(4) // Click above the first item, assuming header height is 4.
+		cmd := model.focusItem(3) // Click above the first item, assuming header height is 3.
 		require.Nil(t, cmd)
 	})
 
@@ -311,8 +368,8 @@ func Test_focusItem(t *testing.T) {
 		beforeEach()
 		assert.Equal(t, 0, model.Index())
 
-		// Assuming header height is 4. Click on the second item (index=1).
-		cmd := model.focusItem(6)
+		// Assuming header height is 3. Click on the second item (index=1).
+		cmd := model.focusItem(5)
 		require.True(t, model.waitForSecondClick)
 		require.Equal(t, 1, model.Index()) // The second item should be selected.
 		require.Equal(t, "msgSecondClickTimeOut", reflect.TypeOf(cmd()).Name())
@@ -322,7 +379,7 @@ func Test_focusItem(t *testing.T) {
 		beforeEach()
 		model.waitForSecondClick = true
 
-		cmd := model.focusItem(5)
+		cmd := model.focusItem(4)
 		var msgs []tea.Msg
 		testutils.CmdToMessage(cmd, &msgs)
 		var msgNames []string
@@ -391,22 +448,22 @@ func Test_itemAt(t *testing.T) {
 	}{
 		{
 			name:           "Click above the first item must return negative index",
-			mousePositionY: 4,
+			mousePositionY: 3,
 			want:           -1,
 		},
 		{
 			name:           "Click on the first item must return index 0",
-			mousePositionY: 5,
+			mousePositionY: 4,
 			want:           0,
 		},
 		{
 			name:           "Click on the second item must return index 1",
-			mousePositionY: 6,
+			mousePositionY: 5,
 			want:           1,
 		},
 		{
 			name:           "Click below the last item must return negative index",
-			mousePositionY: 9,
+			mousePositionY: 8,
 			want:           -1,
 		},
 	}
