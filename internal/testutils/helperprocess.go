@@ -122,17 +122,26 @@ func printf(args []string) int {
 	return 0
 }
 
-// shell emulates the only shell behavior the tests need: it exits when the user types "exit".
+// shell emulates the shell behavior the tests need: it echoes typed bytes and exits on the "exit" line.
 func shell() {
 	reader := bufio.NewReader(os.Stdin)
+	var line strings.Builder
 	for {
-		line, err := reader.ReadString('\n')
-		if strings.TrimSpace(line) == "exit" {
-			return
-		}
-
+		b, err := reader.ReadByte()
 		if err != nil {
 			return
 		}
+
+		_, _ = os.Stdout.Write([]byte{b})
+		if b == '\n' {
+			if strings.TrimSpace(line.String()) == "exit" {
+				return
+			}
+
+			line.Reset()
+			continue
+		}
+
+		line.WriteByte(b)
 	}
 }

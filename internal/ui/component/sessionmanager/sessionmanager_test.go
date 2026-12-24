@@ -458,15 +458,15 @@ func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 }
 
 // In this test we check that only the selected session receives the keyboard input.
-// Scenario: add two sessions which stay open, type "x" and look at the sessions.
-// Expected: the character is echoed by the terminal in the second (selected) session only.
+// Scenario: add two sessions which echo typed input, type "x" and look at the sessions.
+// Expected: the character is echoed by the second (selected) session only.
 func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	sleepCommand := testutils.Command("sleep")
-	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", sleepCommand...)
+	shellCommand := testutils.Command("shell")
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", shellCommand...)
 	first := manager.Selected()
-	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", sleepCommand...)
+	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", shellCommand...)
 	second := manager.Selected()
 
 	manager.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
@@ -965,7 +965,7 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 }
 
 // In this test we check that the switch keys are not written to the process and that the newly selected session
-// receives the input. The sessions stay open and the terminal echoes the typed character.
+// receives the input. The sessions echo typed input.
 // User steps:
 // 1) the user opens two sessions;
 // 2) presses ctrl+pgup to select the first one;
@@ -977,10 +977,10 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	sleepCommand := testutils.Command("sleep")
-	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", sleepCommand...)
+	shellCommand := testutils.Command("shell")
+	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", shellCommand...)
 	first := manager.Selected()
-	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", sleepCommand...)
+	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", shellCommand...)
 	second := manager.Selected()
 
 	manager.Update(ctrlPgUp)
