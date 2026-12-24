@@ -22,10 +22,12 @@ jobs:
       #   with:
       #     version: v0.9.0
       - name: Install VHS dependencies
-        run: sudo apt update > /dev/null && sudo apt-get install -y ffmpeg jq > /dev/null && sudo snap install ttyd --classic > /dev/null
+        run: sudo apt update > /dev/null && sudo apt-get install -y ffmpeg jq xclip xvfb > /dev/null && sudo snap install ttyd --classic > /dev/null
       - name: Install VHS utility
         run: go install github.com/charmbracelet/vhs@v0.9.0 > /dev/null && vhs -v
       - name: Build Binary
         run: go build -o gg ./cmd/goto/*.go && cp gg /usr/local/bin && gg -v
+      # VHS Copy/Paste commands use xclip, which requires an X display. xvfb-run
+      # provides a headless virtual display for clipboard operations in CI.
       - name: Run integration tests
-        run: ./e2e/run.sh
+        run: xvfb-run -a ./e2e/run.sh
