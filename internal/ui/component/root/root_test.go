@@ -793,7 +793,7 @@ func newMockModelWithSession(t *testing.T) *Model {
 
 	// AddSession initialises the session, which starts the goroutine that forwards the key presses
 	// to the process. Without it, sending a key blocks.
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	_ = model.sessions.AddSession(
 		appState.Width,
 		appState.Height,

@@ -10,8 +10,8 @@ import (
 //
 // Usage:
 //
-//	go run ./internal/testutils/debug printf $'AAA\nBBB\n'
-//	go run ./internal/testutils/debug shell
+//	go run ./internal/testutils/debug mock-printf $'AAA\nBBB\n'
+//	go run ./internal/testutils/debug mock-shell
 func main() {
 	os.Exit(testutils.RunHelper(os.Args[1:]))
 }

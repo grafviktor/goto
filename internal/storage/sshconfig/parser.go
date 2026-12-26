@@ -80,8 +80,31 @@ func (p *Parser) Parse() ([]model.Host, error) {
 }
 
 func (p *Parser) appendLastHostIfValid() {
-	if p.hostValid() {
-		p.foundHosts = append(p.foundHosts, *p.currentHost)
+	if !p.hostValid() {
+		return
+	}
+
+	for title := range strings.FieldsSeq(p.currentHost.Title) {
+		// Remove quotes: "MyHostname" becomes MyHostname, prod"-1" becomes prod-1.
+		title = strings.ReplaceAll(title, "\"", "")
+		title = strings.ReplaceAll(title, "'", "")
+
+		if title == "" {
+			continue
+		}
+
+		if strings.ContainsAny(title, "*?") {
+			continue
+		}
+
+		if strings.HasPrefix(title, "!") {
+			continue
+		}
+
+		host := *p.currentHost
+		host.Title = title
+
+		p.foundHosts = append(p.foundHosts, host)
 	}
 }
 
@@ -90,11 +113,7 @@ func (p *Parser) hostValid() bool {
 		return false
 	}
 
-	if strings.Contains(p.currentHost.Title, "*") {
-		return false
-	}
-
-	if utils.StringEmpty(&p.currentHost.Title) && utils.StringEmpty(&p.currentHost.Address) {
+	if utils.StringEmpty(&p.currentHost.Title) {
 		return false
 	}
 

@@ -71,7 +71,7 @@ func TestModel_AddSession(t *testing.T) {
 func addSession(t *testing.T, manager *Model, title, status string) *session.Model {
 	t.Helper()
 
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, title, shellCommand...)
 	selected := manager.Selected()
 	selected.SetStatus(status)
@@ -223,7 +223,7 @@ func TestModel_View_TopRow_TruncatesLongTitle(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 10)
-	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("shell")...)
+	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("mock-shell")...)
 
 	require.Equal(t, 24, lipgloss.Height(manager.View().Content))
 	topRow := strings.Split(manager.View().Content, "\n")[0]
@@ -309,7 +309,7 @@ func newManagerWithOutput(t *testing.T) *Model {
 
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	printfCommand := testutils.Command("printf", "AAA\nBBB\nCCC\n")
+	printfCommand := testutils.Command("mock-printf", "AAA\nBBB\nCCC\n")
 	cmd := manager.AddSession(
 		80,
 		24,
@@ -463,7 +463,7 @@ func TestModel_View_TopRow_SelectedTitleStyle(t *testing.T) {
 func TestModel_Update_KeyGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", shellCommand...)
 	first := manager.Selected()
 	secondCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", shellCommand...)
@@ -504,7 +504,7 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	// The first session prints nothing, so a selection routed to it would be empty.
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	manager.AddSession(
 		80,
 		24,
@@ -512,7 +512,7 @@ func TestModel_Update_MouseGoesToSelectedSession(t *testing.T) {
 		"first",
 		shellCommand...,
 	)
-	printfCommand := testutils.Command("printf", "BBB\n")
+	printfCommand := testutils.Command("mock-printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		80,
 		24,
@@ -657,11 +657,11 @@ func TestModel_View_TopRow_ShortensLongTitles(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
-		"alpha-"+strings.Repeat("a", 40), testutils.Command("shell")...)
+		"alpha-"+strings.Repeat("a", 40), testutils.Command("mock-shell")...)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
-		"beta-"+strings.Repeat("b", 40), testutils.Command("shell")...)
+		"beta-"+strings.Repeat("b", 40), testutils.Command("mock-shell")...)
 	manager.AddSession(40, 24, constant.ProcessTypeSSHConnect,
-		"gamma-"+strings.Repeat("c", 40), testutils.Command("shell")...)
+		"gamma-"+strings.Repeat("c", 40), testutils.Command("mock-shell")...)
 
 	content := manager.View().Content
 	topRow := topRowOf(manager)
@@ -702,7 +702,7 @@ func TestModel_View_TopRow_ShortTitlesAreNotShortened(t *testing.T) {
 func TestModel_View_TopRow_ManySessions(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	for i := range 12 {
 		manager.AddSession(
 			30,
@@ -769,7 +769,7 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	longTitle := strings.Repeat("a long title ", 5)
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	manager.AddSession(
 		30,
 		24,
@@ -777,7 +777,7 @@ func TestModel_View_TopRow_ShortenedTitlesKeepAlignment(t *testing.T) {
 		longTitle,
 		shellCommand...,
 	)
-	printfCommand := testutils.Command("printf", "BBB\n")
+	printfCommand := testutils.Command("mock-printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		30,
 		24,
@@ -932,7 +932,7 @@ func TestModel_Update_SwitchSessionWithKeys_Highlight(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstPrintfCommand := testutils.Command("printf", "AAA\n")
+	firstPrintfCommand := testutils.Command("mock-printf", "AAA\n")
 	firstCmd := manager.AddSession(
 		80,
 		24,
@@ -942,7 +942,7 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 	)
 	manager.Selected().SetStatus("status-first")
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
-	secondPrintfCommand := testutils.Command("printf", "BBB\n")
+	secondPrintfCommand := testutils.Command("mock-printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		80,
 		24,
@@ -980,7 +980,7 @@ func TestModel_Update_SwitchSessionWithKeys_KeepsContent(t *testing.T) {
 func TestModel_Update_SwitchSessionWithKeys_NotForwarded(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	firstCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "first", shellCommand...)
 	first := manager.Selected()
 	manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "second", shellCommand...)
@@ -1125,7 +1125,7 @@ func TestModel_Update_ClickTitle_ShortenedTitles(t *testing.T) {
 	longTitle := strings.Repeat("a long title ", 5)
 	var sessions []*session.Model
 	for range 3 {
-		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("shell")...)
+		manager.AddSession(30, 24, constant.ProcessTypeSSHConnect, longTitle, testutils.Command("mock-shell")...)
 		sessions = append(sessions, manager.Selected())
 	}
 	// Each tab takes a third of the row: 10 columns.
@@ -1155,7 +1155,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 	t.Cleanup(manager.CloseAll)
 	var sessions []*session.Model
 	for range 12 {
-		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", testutils.Command("shell")...)
+		manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", testutils.Command("mock-shell")...)
 		sessions = append(sessions, manager.Selected())
 	}
 	manager.Update(tea.WindowSizeMsg{Width: 10, Height: 24})
@@ -1180,7 +1180,7 @@ func TestModel_Update_ClickTitle_HiddenTabs(t *testing.T) {
 func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	firstPrintfCommand := testutils.Command("printf", "AAA\n")
+	firstPrintfCommand := testutils.Command("mock-printf", "AAA\n")
 	firstCmd := manager.AddSession(
 		80,
 		24,
@@ -1189,7 +1189,7 @@ func TestModel_Update_ClickTitle_DoesNotReachSession(t *testing.T) {
 		firstPrintfCommand...,
 	)
 	waitForText(t, manager.Selected(), firstCmd, "AAA")
-	secondPrintfCommand := testutils.Command("printf", "BBB\n")
+	secondPrintfCommand := testutils.Command("mock-printf", "BBB\n")
 	secondCmd := manager.AddSession(
 		80,
 		24,
@@ -1295,7 +1295,7 @@ func TestModel_Update_SessionClosed_ExitTyped(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
 	first := addSession(t, manager, "first", "status")
-	shellCommand := testutils.Command("shell")
+	shellCommand := testutils.Command("mock-shell")
 	shellCmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "shell", shellCommand...)
 	shell := manager.Selected()
 
@@ -1440,7 +1440,7 @@ func TestModel_Update_MouseOnStatusLine(t *testing.T) {
 func TestModel_Update_MouseOnLastTerminalLine(t *testing.T) {
 	manager := New(&state.State{MouseEnabled: true}, &mocklogger.Logger{})
 	t.Cleanup(manager.CloseAll)
-	printfCommand := testutils.Command("printf", strings.Repeat("\n", 20)+"LAST")
+	printfCommand := testutils.Command("mock-printf", strings.Repeat("\n", 20)+"LAST")
 	cmd := manager.AddSession(80, 24, constant.ProcessTypeSSHConnect, "title", printfCommand...)
 	waitForText(t, manager.Selected(), cmd, "LAST")
 

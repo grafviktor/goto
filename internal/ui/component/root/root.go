@@ -29,6 +29,20 @@ type iLogger interface {
 	Error(format string, args ...any)
 }
 
+// The command builders are variables so unit tests can replace real ssh commands
+// with a helper process. Production code uses the host methods.
+var (
+	buildSSHConnectCommand = func(msg message.RunProcessSSHConnect) string {
+		return msg.Host.CmdSSHConnect()
+	}
+	buildSSHLoadConfigCommand = func(msg message.RunProcessSSHLoadConfig) string {
+		return msg.Host.CmdSSHConfig()
+	}
+	buildSSHCopyIDCommand = func(msg message.RunProcessSSHCopyID) string {
+		return msg.Host.CmdSSHCopyID()
+	}
+)
+
 // layout defines which components are shown on the screen.
 type layout int
 
@@ -447,7 +461,7 @@ func (m *Model) dispatchProcess(
 }
 
 func (m *Model) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
-	process := utils.BuildProcessInterceptStdErr(msg.Host.CmdSSHConnect())
+	process := utils.BuildProcessInterceptStdErr(buildSSHConnectCommand(msg))
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 
 	return m.dispatchProcess(constant.ProcessTypeSSHConnect, process, false, false)
@@ -455,7 +469,7 @@ func (m *Model) dispatchProcessSSHConnectWithOsTerminal(msg message.RunProcessSS
 
 func (m *Model) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig) tea.Cmd {
 	m.logger.Debug("[EXEC] Read ssh configuration for host: '%+v'", msg.Host)
-	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHConfig())
+	process := utils.BuildProcessInterceptStdAll(buildSSHLoadConfigCommand(msg))
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 
 	// Should run in non-blocking fashion for ssh load config
@@ -465,7 +479,7 @@ func (m *Model) dispatchProcessSSHLoadConfig(msg message.RunProcessSSHLoadConfig
 func (m *Model) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cmd {
 	identityFile, hostname := msg.Host.SSHHostConfig.IdentityFile, msg.Host.SSHHostConfig.Hostname
 	m.logger.Debug("[EXEC] Copy ssh-key '%s.pub' to host %q", identityFile, hostname)
-	process := utils.BuildProcessInterceptStdAll(msg.Host.CmdSSHCopyID())
+	process := utils.BuildProcessInterceptStdAll(buildSSHCopyIDCommand(msg))
 	m.logger.Info("[EXEC] Run process: %q", process.String())
 
 	// Should run in non-blocking fashion for ssh copy id
@@ -475,7 +489,7 @@ func (m *Model) dispatchProcessSSHCopyID(msg message.RunProcessSSHCopyID) tea.Cm
 func (m *Model) dispatchProcessSSHCopyIDWithEmbeddedTerminal(msg message.RunProcessSSHCopyID) tea.Cmd {
 	identityFile, hostname := msg.Host.SSHHostConfig.IdentityFile, msg.Host.SSHHostConfig.Hostname
 	m.logger.Debug("[EXEC] Copy ssh-key '%s.pub' to host %q", identityFile, hostname)
-	rawCommand := msg.Host.CmdSSHCopyID()
+	rawCommand := buildSSHCopyIDCommand(msg)
 
 	return m.dispatchProcessWithEmbeddedTerminal(
 		constant.ProcessTypeSSHCopyID,
@@ -487,7 +501,7 @@ func (m *Model) dispatchProcessSSHCopyIDWithEmbeddedTerminal(msg message.RunProc
 }
 
 func (m *Model) dispatchProcessSSHConnectWithEmbeddedTerminal(msg message.RunProcessSSHConnect) tea.Cmd {
-	rawCommand := msg.Host.CmdSSHConnect()
+	rawCommand := buildSSHConnectCommand(msg)
 
 	return m.dispatchProcessWithEmbeddedTerminal(
 		constant.ProcessTypeSSHConnect,

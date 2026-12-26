@@ -44,8 +44,8 @@
 
 ## Testing ##
 
-* Each test must include comments explaining its purpose, the scenario being tested, and the expected behaviour. The comments must be concise and clear.
-* For tests that simulate user behaviour, explicitly document the exact sequence of user actions being performed and the expected outcome of each step. Every step should come on a separate line. Preferably, that every expectation should be on a separate line as well. Example:
+* Each new test must include comments explaining its purpose, the scenario being tested, and the expected behaviour. The comments must be concise and clear.
+* For tests that simulate user behaviour, explicitly document the exact sequence of user actions being performed and the expected outcome of each step. Every step should come on a separate line. Preferably, put each expectation on its own separate line as well. Example:
 
   ```go
   // In this test we check that ...
@@ -63,4 +63,6 @@
       ...
   }
   ```
-* When running external commands in tests, ensure that these commands are available on Windows and Unix systems, for instance `whoami` or `hostname` are good examples. Avoid using echo as it may not work consistently across different shells. Avoid branching such as `if runtime.GOOS == "windows"` if possible.
+* When running external commands in tests, ensure that these commands are available on Windows and Unix systems, for instance `whoami` or `hostname` are good examples. Avoid using `echo` as it may not work consistently across different shells. Do not use branching such as `if runtime.GOOS == "windows"`. If a platform-specific command is needed, extend `internal/testutils/helperprocess.go`.
+* Avoid complex logic in tests.
+* Avoid goroutines and defers unless absolutely necessary.
