@@ -151,41 +151,23 @@ func TestParser_Parse_SkipsWildcardAndNegatedPatterns(t *testing.T) {
 }
 
 func TestParser_Parse_QuotedHosts(t *testing.T) {
-	// In this test we check that surrounding quotes are stripped from Host patterns.
+	// In this test we check that quotes are stripped from Host patterns.
 	// Scenario: a Host declaration contains double-quoted, single-quoted, and unquoted patterns.
 	// Expected: all patterns produce host entries without quote characters in their titles.
 	lexer := &mockLexer{
 		tokens: []SSHToken{
-			{kind: tokenKind.Host, value: `"double-quoted" 'single-quoted' plain`},
+			{kind: tokenKind.Host, value: `" " "double-quoted" 'single-quoted' plain prod"-1"`},
 			{kind: tokenKind.Hostname, value: "example.com"},
 		},
 	}
 	parser := NewParser(lexer, &mocklogger.Logger{})
 	hosts, err := parser.Parse()
 	require.NoError(t, err)
-	require.Len(t, hosts, 3)
+	require.Len(t, hosts, 4)
 	require.Equal(t, "double-quoted", hosts[0].Title)
 	require.Equal(t, "single-quoted", hosts[1].Title)
 	require.Equal(t, "plain", hosts[2].Title)
-}
-
-func TestParser_Parse_SkipsHostsWithInvalidQuotes(t *testing.T) {
-	// In this test we check that Host patterns with invalid quotes are ignored.
-	// Scenario: a Host declaration mixes a valid quoted alias with patterns containing
-	// unmatched quotes, internal quotes, and an empty quoted pattern.
-	// Expected: only the valid quoted alias produces a host entry.
-	lexer := &mockLexer{
-		tokens: []SSHToken{
-			{kind: tokenKind.Host, value: `"good" My'Hostname My"Hostname ""`},
-			{kind: tokenKind.Hostname, value: "example.com"},
-		},
-	}
-	parser := NewParser(lexer, &mocklogger.Logger{})
-	hosts, err := parser.Parse()
-	require.NoError(t, err)
-	require.Len(t, hosts, 1)
-	require.Equal(t, "good", hosts[0].Title)
-	require.Equal(t, "example.com", hosts[0].Address)
+	require.Equal(t, "prod-1", hosts[3].Title)
 }
 
 func TestParser_Parse_EmptyHostTitleIgnored(t *testing.T) {

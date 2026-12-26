@@ -85,15 +85,11 @@ func (p *Parser) appendLastHostIfValid() {
 	}
 
 	for title := range strings.FieldsSeq(p.currentHost.Title) {
-		// Trim leading and trailing quotes. "MyHostname" becomes MyHostname
-		title = strings.Trim(title, `"'`)
+		// Remove quotes: "MyHostname" becomes MyHostname, prod"-1" becomes prod-1.
+		title = strings.ReplaceAll(title, "\"", "")
+		title = strings.ReplaceAll(title, "'", "")
 
 		if title == "" {
-			continue
-		}
-
-		// Ignore hosts with unmatched or internal quotes, e.g. My'Hostname
-		if strings.ContainsAny(title, "'\"") {
 			continue
 		}
 
