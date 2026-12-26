@@ -73,6 +73,7 @@ type State struct {
 	LogLevel                   constant.LogLevel     `yaml:"-"`
 	MouseEnabled               bool                  `yaml:"enable_mouse"`
 	ScreenLayout               constant.ScreenLayout `yaml:"screen_layout,omitempty"`
+	ScreenStart                constant.ScreenStart  `yaml:"screen_start,omitempty"`
 	SetSSHConfigPath           string                `yaml:"ssh_config_path,omitempty"`
 	Selected                   int                   `yaml:"selected_host_index"`
 	SSHConfigEnabled           bool                  `yaml:"enable_ssh_config"`
@@ -143,6 +144,7 @@ func (s *State) readFromFile() {
 		ScreenLayout            *string `yaml:"screen_layout"`
 		SSHConfigEnabled        *bool   `yaml:"enable_ssh_config"`
 		SSHConfigPath           *string `yaml:"ssh_config_path"`
+		ScreenStart             *string `yaml:"screen_start"`
 	}
 
 	appStateFilePath := path.Join(s.AppHome, stateFile)
@@ -171,6 +173,12 @@ func (s *State) readFromFile() {
 		s.ScreenLayout = constant.ScreenLayoutDescription
 	} else {
 		s.ScreenLayout = constant.ScreenLayout(*loadedState.ScreenLayout)
+	}
+
+	if loadedState.ScreenStart == nil {
+		s.ScreenStart = constant.ScreenStartGroups
+	} else {
+		s.ScreenStart = constant.ScreenStart(*loadedState.ScreenStart)
 	}
 
 	if loadedState.SSHConfigEnabled == nil {

@@ -23,6 +23,16 @@ const (
 	ScreenLayoutGroup ScreenLayout = "group"
 )
 
+// ScreenStart is used to determine which view is shown when the application starts.
+type ScreenStart string
+
+const (
+	// ScreenStartGroups opens the group list on start when groups are available.
+	ScreenStartGroups ScreenStart = "groups"
+	// ScreenStartHosts opens the host list on start.
+	ScreenStartHosts ScreenStart = "hosts"
+)
+
 // ProcessType is used to determine what kind of external process is running.
 type ProcessType string
 

@@ -114,6 +114,7 @@ enable_embedded_terminal: true
 enable_mouse: true
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				ScreenLayout:            constant.ScreenLayoutCompact,
@@ -133,6 +134,7 @@ theme: dark
 enable_embedded_terminal: true
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				ScreenLayout:            constant.ScreenLayoutDescription,
@@ -151,6 +153,7 @@ screen_layout: compact
 enable_embedded_terminal: true
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				ScreenLayout:            constant.ScreenLayoutCompact,
@@ -170,6 +173,7 @@ screen_layout: compact
 enable_embedded_terminal: true
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        false,
 				ScreenLayout:            constant.ScreenLayoutCompact,
@@ -187,6 +191,7 @@ theme: dark
 screen_layout: compact
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				ScreenLayout:            constant.ScreenLayoutCompact,
@@ -206,6 +211,7 @@ screen_layout: compact
 ssh_config_path: /tmp/some_path
 `,
 			expected: State{
+				ScreenStart:                constant.ScreenStartGroups,
 				Selected:                   999,
 				SSHConfigEnabled:           true,
 				ScreenLayout:               constant.ScreenLayoutCompact,
@@ -229,6 +235,7 @@ ssh_config_path: http://example.com/ssh_config
 enable_embedded_terminal: true
 `,
 			expected: State{
+				ScreenStart:                constant.ScreenStartGroups,
 				Selected:                   999,
 				SSHConfigEnabled:           true,
 				ScreenLayout:               constant.ScreenLayoutCompact,
@@ -249,6 +256,7 @@ theme: dark
 screen_layout: compact
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				EmbeddedTerminalEnabled: true,
@@ -267,6 +275,7 @@ screen_layout: compact
 enable_embedded_terminal: false
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				EmbeddedTerminalEnabled: false,
@@ -285,6 +294,7 @@ screen_layout: compact
 enable_embedded_terminal: true
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				EmbeddedTerminalEnabled: true,
@@ -304,6 +314,7 @@ enable_embedded_terminal: true
 enable_mouse: false
 `,
 			expected: State{
+				ScreenStart:             constant.ScreenStartGroups,
 				Selected:                999,
 				SSHConfigEnabled:        true,
 				EmbeddedTerminalEnabled: true,
@@ -311,6 +322,25 @@ enable_mouse: false
 				Theme:                   "dark",
 				Group:                   "default",
 				MouseEnabled:            false,
+			},
+		},
+		{
+			name: "State file with screen_start set to hosts",
+			stateFileContent: `
+selected_host_index: 999
+selected_group_name: default
+theme: dark
+screen_layout: compact
+screen_start: hosts
+`,
+			expected: State{
+				ScreenStart:             constant.ScreenStartHosts,
+				Selected:                999,
+				SSHConfigEnabled:        true,
+				EmbeddedTerminalEnabled: true,
+				ScreenLayout:            constant.ScreenLayoutCompact,
+				Theme:                   "dark",
+				Group:                   "default",
 			},
 		},
 	}
@@ -345,6 +375,7 @@ enable_mouse: false
 			require.Equal(t, expectedSSHConfigPath, test.SSHConfigPath, "state.SSHConfigPath value mismatch")
 			require.Equal(t, tt.expected.ScreenLayout, test.ScreenLayout, "state.ScreenLayout value mismatch")
 			require.Equal(t, tt.expected.MouseEnabled, test.MouseEnabled, "state.MouseEnabled value mismatch")
+			require.Equal(t, tt.expected.ScreenStart, test.ScreenStart, "state.ScreenStart value mismatch")
 			require.Equal(t, expectedSetSSHConfigPath, test.SetSSHConfigPath, "state.SetSSHConfigPath value mismatch")
 			require.Equal(t, tt.expected.SSHConfigEnabled, test.SSHConfigEnabled, "state.SSHConfigEnabled value mismatch")
 			require.Equal(t, tt.expected.EmbeddedTerminalEnabled, test.EmbeddedTerminalEnabled, "state.EmbeddedTerminalEnabled value mismatch")
@@ -545,6 +576,7 @@ func Test_PersistApplicationState(t *testing.T) {
 
 	// Ensure that the persisted state matches the modified state
 	require.Equal(t, underTest.Selected, persistedState.Selected)
+	require.Equal(t, constant.ScreenStartGroups, persistedState.ScreenStart)
 }
 
 // Test persisting app state.
