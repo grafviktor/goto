@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/state"
 	testutils "github.com/grafviktor/goto/internal/testutils"
 	"github.com/grafviktor/goto/internal/testutils/mocklogger"
@@ -45,6 +46,58 @@ func TestUpdate_GroupListLoadComplete(t *testing.T) {
 
 	updated, _ = model.Update(message.GroupListLoadComplete{GroupCount: 1})
 	require.Equal(t, state.ViewGroupList, updated.(*Model).appState.CurrentView)
+}
+
+// In this test we check which view is shown after the group list finishes loading.
+// Scenario: groups are available and the app starts with screen_start set to "groups" or "hosts".
+// Expected:
+// 1) with screen_start "groups" the app opens the group list;
+// 2) with screen_start "hosts" the app keeps the host list open;
+// 3) with no groups the app keeps the host list open regardless of screen_start.
+func TestUpdate_GroupListLoadComplete_ScreenStart(t *testing.T) {
+	tests := []struct {
+		name         string
+		screenStart  constant.ScreenStart
+		groupCount   int
+		expectedView state.View
+	}{
+		{
+			name:         "groups screen start with groups opens group list",
+			screenStart:  constant.ScreenStartGroups,
+			groupCount:   1,
+			expectedView: state.ViewGroupList,
+		},
+		{
+			name:         "hosts screen start with groups stays on host list",
+			screenStart:  constant.ScreenStartHosts,
+			groupCount:   1,
+			expectedView: state.ViewHostList,
+		},
+		{
+			name:         "groups screen start without groups stays on host list",
+			screenStart:  constant.ScreenStartGroups,
+			groupCount:   0,
+			expectedView: state.ViewHostList,
+		},
+		{
+			name:         "hosts screen start without groups stays on host list",
+			screenStart:  constant.ScreenStartHosts,
+			groupCount:   0,
+			expectedView: state.ViewHostList,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			model := newMockModel()
+			model.appState.ScreenStart = tt.screenStart
+			model.appState.CurrentView = state.ViewHostList
+
+			_, _ = model.Update(message.GroupListLoadComplete{GroupCount: tt.groupCount})
+
+			require.Equal(t, tt.expectedView, model.appState.CurrentView)
+		})
+	}
 }
 
 func TestUpdate_KeyMsg(t *testing.T) {
@@ -397,7 +450,7 @@ func Test_handleNonInputEvent(t *testing.T) {
 // ==============================================
 
 func MockAppState() *state.State {
-	return &state.State{}
+	return &state.State{ScreenStart: constant.ScreenStartGroups}
 }
 
 func newMockModel() Model {

@@ -1,7 +1,8 @@
 enable_embedded_terminal: true
-selected_group_name: yaml_config
 enable_mouse: false
-screen_layout: description
-selected_host_index: 6
 enable_ssh_config: true
+screen_layout: description
+screen_start: groups
+selected_host_index: 6
+selected_group_name: yaml_config
 theme: default

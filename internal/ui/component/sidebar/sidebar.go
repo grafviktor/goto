@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/grafviktor/goto/internal/constant"
 	"github.com/grafviktor/goto/internal/state"
 	"github.com/grafviktor/goto/internal/storage"
 	"github.com/grafviktor/goto/internal/ui/component/grouplist"
@@ -85,7 +86,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case message.GroupListLoadComplete:
 		m.logger.Debug("[UI] Group list loaded. Group count: %d", msg.GroupCount)
 		// "~ all ~" is always present, but it's not included into the group count message.
-		if msg.GroupCount > 0 {
+		if msg.GroupCount > 0 && m.appState.ScreenStart == constant.ScreenStartGroups {
 			m.logger.Debug("[UI] Open the group list.")
 			m.appState.CurrentView = state.ViewGroupList
 		}
