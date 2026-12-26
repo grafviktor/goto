@@ -15,8 +15,8 @@ import (
 const (
 	helperProcessMarker = "goto-test-helper"
 
-	helperCommandPrintf = "printf"
-	helperCommandShell  = "shell"
+	helperCommandPrintf = "mock-printf"
+	helperCommandShell  = "mock-shell"
 )
 
 // RunHelperProcessIfRequested must be called at the beginning of TestMain.
@@ -30,7 +30,7 @@ const (
 //
 // When the test binary is invoked as a helper process, for example:
 //
-//	./session.test -- goto-test-helper shell
+//	./session.test -- goto-test-helper mock-shell
 //
 // it runs the requested helper command instead of the tests and then exits.
 // Otherwise it returns and the tests run as usual. The test binary is therefore
@@ -69,10 +69,10 @@ func RunHelper(args []string) int {
 //
 // Usage example:
 //
-//	shellCommand := testutils.Command("shell")
+//	shellCommand := testutils.Command("mock-shell")
 //	m, err := session.New(80, 24, constant.ProcessTypeSSHConnect, logger, shellCommand...)
 //
-//	printfCommand := testutils.Command("printf", "AAA\nBBB\n")
+//	printfCommand := testutils.Command("mock-printf", "AAA\nBBB\n")
 //	m, err := session.New(80, 24, constant.ProcessTypeSSHConnect, logger, printfCommand...)
 func Command(name string, args ...string) []string {
 	executable, err := os.Executable()
@@ -85,6 +85,27 @@ func Command(name string, args ...string) []string {
 	return append(command, args...)
 }
 
+// CommandLine returns a quoted command line string for a helper process, which can be
+// passed to utils.BuildProcess. All parts are quoted, so the path to the test executable
+// and arguments with spaces are preserved when the command line is split into arguments.
+//
+// Given:
+//
+//	name = "mock-printf"
+//	args = []string{"mock\n"}
+//
+// It returns:
+//
+//	`"/path/to/test.test" "--" "goto-test-helper" "mock-printf" "mock\n"`
+func CommandLine(name string, args ...string) string {
+	command := Command(name, args...)
+	for i, arg := range command {
+		command[i] = `"` + arg + `"`
+	}
+
+	return strings.Join(command, " ")
+}
+
 func argsAfterDoubleDash(args []string) []string {
 	for i, arg := range args {
 		if arg == "--" {
@@ -95,14 +116,16 @@ func argsAfterDoubleDash(args []string) []string {
 	return nil
 }
 
+// printf writes its argument to stdout and then behaves like an interactive shell.
+// It keeps the process alive so tests can inspect a running session, and exits when stdin closes.
 func printf(args []string) int {
 	if len(args) == 0 {
-		_, _ = fmt.Fprintln(os.Stderr, "printf: not enough arguments")
+		_, _ = fmt.Fprintln(os.Stderr, "mock-printf: not enough arguments")
 		return 1
 	}
 
 	if len(args) > 1 {
-		_, _ = fmt.Fprintln(os.Stderr, "printf: too many arguments")
+		_, _ = fmt.Fprintln(os.Stderr, "mock-printf: too many arguments")
 		return 1
 	}
 
