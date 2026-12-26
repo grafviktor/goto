@@ -84,6 +84,14 @@ func (l *Lexer) loadFromDataSource(
 		return nil, err
 	}
 
+	// The root SSH config file always puts its hosts into the "ssh_config" group.
+	// Hosts from included files are grouped by the included file name, unless
+	// overridden by # GG:GROUP meta-comment.
+	groupName := parentSSHConfigGroupName
+	if currentDepth > 1 {
+		groupName = includedFileGroupName(src)
+	}
+
 	defer func() {
 		if closeErr := rdr.Close(); closeErr != nil {
 			l.logger.Error("[SSHCONFIG] Error closing file %s: %v", src.value, closeErr)
@@ -113,9 +121,7 @@ func (l *Lexer) loadFromDataSource(
 		}
 
 		l.rawData = append(l.rawData, []byte(line+"\n")...)
-		if token.kind != tokenKind.Unsupported {
-			children = append(children, token)
-		}
+		children = appendToken(children, token, groupName)
 	}
 
 	if err = scanner.Err(); err != nil {
@@ -124,6 +130,22 @@ func (l *Lexer) loadFromDataSource(
 	}
 
 	return children, err
+}
+
+func appendToken(children []SSHToken, token SSHToken, groupName string) []SSHToken {
+	if token.kind == tokenKind.Unsupported {
+		return children
+	}
+
+	children = append(children, token)
+	if token.kind == tokenKind.Host {
+		children = append(children, SSHToken{
+			kind:  tokenKind.Group,
+			value: groupName,
+		})
+	}
+
+	return children
 }
 
 func (l *Lexer) readToken(line string) SSHToken {
@@ -536,6 +558,17 @@ func (l *Lexer) keyValuesToken(kind tokenEnum, line string) SSHToken {
 
 func startsWithTilde(s string) bool {
 	return strings.HasPrefix(s, "~/") || strings.HasPrefix(s, "~\\")
+}
+
+func includedFileGroupName(src configSource) string {
+	if src.valueType == valueTypeURL {
+		u, err := url.Parse(src.value)
+		if err == nil {
+			return path.Base(u.Path)
+		}
+	}
+
+	return filepath.Base(src.value)
 }
 
 /*

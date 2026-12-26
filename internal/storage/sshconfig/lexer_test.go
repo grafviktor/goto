@@ -79,6 +79,7 @@ Host test
 	wantKinds := []tokenEnum{
 		tokenKind.Host,
 		tokenKind.Group,
+		tokenKind.Group,
 		tokenKind.Description,
 		tokenKind.Hostname,
 		tokenKind.User,
@@ -88,6 +89,7 @@ Host test
 
 	wantValues := []string{
 		"test",
+		"ssh_config",
 		"mock_group",
 		"mock_description",
 		"example.com",
@@ -126,11 +128,14 @@ Host test
 	}
 	tokens, _ := lex.loadFromDataSource(rootConfig, nil, 0)
 
-	if len(tokens) != 1 {
-		t.Fatalf("expected 1 token, got %d", len(tokens))
+	if len(tokens) != 2 {
+		t.Fatalf("expected 2 tokens, got %d", len(tokens))
 	}
 	if tokens[0].kind != tokenKind.Host {
 		t.Errorf("expected Host token, got %v", tokens[0].kind)
+	}
+	if tokens[1].kind != tokenKind.Group {
+		t.Errorf("expected Group token, got %v", tokens[1].kind)
 	}
 }
 
@@ -203,7 +208,9 @@ func TestLexer_LoadFromDataSource_IncludeFile(t *testing.T) {
 		logger:     &mocklogger.Logger{},
 	}
 	tokens, _ := lex.loadFromDataSource(rootConfig, nil, 0)
-	require.Len(t, tokens, 1, "expected 1 token for included host")
+	require.Len(t, tokens, 2, "expected host and group tokens for included host")
+	require.Equal(t, SSHToken{kind: tokenKind.Host, value: "mock-included-host"}, tokens[0])
+	require.Equal(t, SSHToken{kind: tokenKind.Group, value: "config_included2"}, tokens[1])
 }
 
 func TestLexer_LoadFromDataSource_IncludeFile_RelativePath(t *testing.T) {
@@ -255,7 +262,9 @@ func TestLexer_LoadFromDataSource_IncludeFile_RelativePath(t *testing.T) {
 		logger:     &mocklogger.Logger{},
 	}
 	tokens, _ := lex.loadFromDataSource(rootConfig, nil, 0)
-	require.Len(t, tokens, 1, "expected 1 token for included host")
+	require.Len(t, tokens, 2, "expected host and group tokens for included host")
+	require.Equal(t, SSHToken{kind: tokenKind.Host, value: "mock-included-host"}, tokens[0])
+	require.Equal(t, SSHToken{kind: tokenKind.Group, value: "config_included3"}, tokens[1])
 }
 
 func TestLexer_LoadFromDataSource_IncludeFile_UsingMask(t *testing.T) {
@@ -304,7 +313,11 @@ func TestLexer_LoadFromDataSource_IncludeFile_UsingMask(t *testing.T) {
 		logger:     &mocklogger.Logger{},
 	}
 	tokens, _ := lex.loadFromDataSource(rootConfig, nil, 0)
-	require.Len(t, tokens, 2, "expected 2 tokens for included hosts")
+	require.Len(t, tokens, 4, "expected host and group tokens for included hosts")
+	require.Equal(t, SSHToken{kind: tokenKind.Host, value: "mock-included-host1"}, tokens[0])
+	require.Equal(t, SSHToken{kind: tokenKind.Group, value: "config_included1.conf"}, tokens[1])
+	require.Equal(t, SSHToken{kind: tokenKind.Host, value: "mock-included-host2"}, tokens[2])
+	require.Equal(t, SSHToken{kind: tokenKind.Group, value: "config_included2.conf"}, tokens[3])
 }
 
 func TestLexer_LoadFromDataSource_IncludeFile_UsingDoubleAsterisk(t *testing.T) {
@@ -363,7 +376,7 @@ func TestLexer_LoadFromDataSource_IncludeFile_UsingDoubleAsterisk(t *testing.T) 
 	for name, found := range expected {
 		require.True(t, found, "recursive Include should load %s from nested directory", name)
 	}
-	require.Len(t, tokens, len(files))
+	require.Len(t, tokens, len(files)*2, "expected host and group tokens for each included file")
 }
 
 func TestLexer_LoadFromDataSource_IncludeDepthLimit(t *testing.T) {
@@ -389,7 +402,7 @@ func TestLexer_LoadFromDataSource_IncludeDepthLimit(t *testing.T) {
 	}
 
 	tokens, err := lex.loadFromDataSource(rootConfig, nil, 0)
-	require.Len(t, tokens, maxFileIncludeDepth, "expected tokens is not equal to max include depth")
+	require.Len(t, tokens, maxFileIncludeDepth*2, "expected host and group tokens for each include level")
 	require.NoError(t, err, "should not error on max include depth")
 	require.Contains(t, logger.Logs, "[SSHCONFIG] Max include depth reached", "expected log about max include depth")
 }
