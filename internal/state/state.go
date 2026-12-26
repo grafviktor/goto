@@ -57,26 +57,29 @@ type loggerInterface interface {
 
 // State stores application state.
 type State struct {
-	// Note that the app load ssh_config_file_path from SSHConfigPath,
-	// but persists it to disk using SetSSHConfigPath.
-	// This is done to distinguish between --set-ssh-config-path flag usage and
-	// and setting the path via command line -s or env variable.
+	// Notes:
+	// 1. The app loads ssh_config_file_path from SSHConfigPath,
+	//    but persists it to disk using SetSSHConfigPath.
+	//    This is done to distinguish between --set-ssh-config-path flag usage and
+	//    and setting the path via command line -s or env variable.
+	// 2. Do not change order of the properties which are kept in
+	//    yaml file. They're already in alphabetic order.
 	AppHome                    string                `yaml:"-"`
 	AppMode                    constant.AppMode      `yaml:"-"`
 	Context                    context.Context       `yaml:"-"`
 	CurrentView                View                  `yaml:"-"`
 	EmbeddedTerminalEnabled    bool                  `yaml:"enable_embedded_terminal"`
-	Group                      string                `yaml:"selected_group_name,omitempty"`
 	Height                     int                   `yaml:"-"`
 	IsUserDefinedSSHConfigPath bool                  `yaml:"-"`
 	Logger                     loggerInterface       `yaml:"-"`
 	LogLevel                   constant.LogLevel     `yaml:"-"`
 	MouseEnabled               bool                  `yaml:"enable_mouse"`
+	SSHConfigEnabled           bool                  `yaml:"enable_ssh_config"`
 	ScreenLayout               constant.ScreenLayout `yaml:"screen_layout,omitempty"`
 	ScreenStart                constant.ScreenStart  `yaml:"screen_start,omitempty"`
-	SetSSHConfigPath           string                `yaml:"ssh_config_path,omitempty"`
 	Selected                   int                   `yaml:"selected_host_index"`
-	SSHConfigEnabled           bool                  `yaml:"enable_ssh_config"`
+	Group                      string                `yaml:"selected_group_name,omitempty"`
+	SetSSHConfigPath           string                `yaml:"ssh_config_path,omitempty"`
 	SSHConfigPath              string                `yaml:"-"`
 	Theme                      string                `yaml:"theme,omitempty"`
 	Width                      int                   `yaml:"-"`

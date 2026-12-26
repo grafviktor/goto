@@ -1,8 +1,8 @@
 enable_embedded_terminal: true
-selected_group_name: ssh_config
 enable_mouse: false
+enable_ssh_config: true
 screen_layout: description
 screen_start: groups
 selected_host_index: 12
-enable_ssh_config: true
+selected_group_name: ssh_config
 theme: default

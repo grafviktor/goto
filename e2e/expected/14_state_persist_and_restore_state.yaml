@@ -1,9 +1,9 @@
 enable_embedded_terminal: true
-selected_group_name: manual hosts
 enable_mouse: false
+enable_ssh_config: false
 screen_layout: compact
 screen_start: groups
-ssh_config_path: /tmp/no_such_config_file
 selected_host_index: 2
-enable_ssh_config: false
+selected_group_name: manual hosts
+ssh_config_path: /tmp/no_such_config_file
 theme: nord
