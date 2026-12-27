@@ -42,7 +42,24 @@ It can be tedious to assign a group to each host if you have lots of entries. Th
 
 ### SSH storage (ssh_config) ###
 
-Goto does not allow you to edit ssh_config file directly. You should edit ssh_config file using your favorite text editor and add a meta comment called `# GG:GROUP` for your host entries.
+Goto does not allow you to edit ssh_config file directly. By default, the group name for SSH hosts is taken from the filename where those hosts are defined: hosts from the root ssh_config file are placed in the `ssh_config` group, and hosts from included files are grouped by the included file name.
+
+For example, with the following files:
+
+```
+~/.ssh/
+├── config
+├── dev_config
+└── prod_config
+```
+
+If `~/.ssh/config` includes `dev_config` and `prod_config`, hosts defined in each file are placed into these groups:
+
+* `~/.ssh/config` → `ssh_config`
+* `~/.ssh/dev_config` → `dev_config`
+* `~/.ssh/prod_config` → `prod_config`
+
+To assign a different group, edit the ssh_config file with your favorite text editor and add a `# GG:GROUP` meta comment to the host entry.
 
 1. Open ssh_config file in your favorite text editor:
 

@@ -1,5 +1,20 @@
 # Changelog
 
+**[v1.8.0](https://github.com/grafviktor/goto/compare/v1.7.1...v1.8.0) - 2026-12-27**
+
+* Support multiple SSH sessions in tabs when the embedded terminal is enabled [[details](https://github.com/grafviktor/goto/issues/160)].
+* Group hosts from included SSH config files by the included file name [[details](https://github.com/grafviktor/goto/issues/176)].
+* Add a `screen_start` setting in `state.yaml` to choose the group or host list on startup [[details](https://github.com/grafviktor/goto/issues/164)].
+* Fix connecting to SSH config hosts defined with multiple aliases [[details](https://github.com/grafviktor/goto/issues/175)].
+* Fix pasting from the clipboard in the host editor and filter fields.
+
+_Notes_
+
+* Multiple SSH sessions require the embedded terminal, which is enabled by default. Press `Ctrl+b` to open the host list beside the current session and start another session in a new tab; switch tabs with `Ctrl+PageUp`/`Ctrl+PageDown` or click a tab title when mouse support is enabled.
+* Session shortcuts are loaded from `keybindings.yaml`, which is created automatically if missing; change `session_toggle_sidebar`, `session_next_tab`, or `session_previous_tab` there if they conflict with your terminal or remote applications. `Ctrl+b` is no longer sent to the remote session while a session is active, and some terminals intercept `Ctrl+PageUp`/`Ctrl+PageDown`.
+* Hosts from included SSH config files are grouped by the included file name. Hosts from the root file remain in the `ssh_config` group, and `# GG:GROUP` comments still override the generated group.
+* `screen_start` defaults to `groups`, so existing state files keep opening the group list. Set `screen_start: hosts` in `state.yaml` to open the host list on startup; the group list remains available with `z`. If no groups exist, the host list opens even when `screen_start` is `groups`.
+
 **[v1.7.1](https://github.com/grafviktor/goto/compare/v1.7.0...v1.7.1) - 2026-11-28**
 
 * Fix a crash on Windows when the embedded terminal is enabled and the host name cannot be resolved [[details](https://github.com/grafviktor/goto/issues/171)].

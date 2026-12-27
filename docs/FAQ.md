@@ -46,7 +46,17 @@ It's very easy. Make sure that `go` and `make` are installed in your system. Jus
 
 Please see "[bubbletea](https://github.com/charmbracelet/bubbletea/)" and "[bubbles](https://github.com/charmbracelet/bubbles)".
 
-## OpenSSH client configuration file support (only version 1.4.0 and above) ##
+**Q: Can I make the application open the host list instead of the group list on startup?**
+
+Yes. By default, the group list opens on startup when groups are available. To show the host list instead, set `screen_start` to `hosts` in `state.yaml` in the application home folder:
+
+```yaml
+screen_start: hosts
+```
+
+To restore the default behavior, set `screen_start: groups` or remove the setting.
+
+## OpenSSH client configuration file support ##
 
 **Q: Why was ssh_config support added?**
 
@@ -76,7 +86,7 @@ Please note that ssh config path can also be a URL. Please read more about this 
 
 **Q: Can I assign a specific group to a host which is located in my ssh_config?**
 
-Yes, you can! By default all hosts loaded from `$HOME/.ssh/config` will be put to a group with name `ssh_config`. However, you can assign them any group you want. Just add meta comments into your host's definition block. Currently only 2 meta comments are supported: `GG:GROUP` and `GG:DESCRIPTION`. Here is an example:
+Yes, you can! By default, the group name for SSH hosts is taken from the filename where those hosts are defined: hosts from your main `$HOME/.ssh/config` file are put into the `ssh_config` group, and hosts from included files are grouped by the included file name. However, you can assign them to any group you want by adding meta comments to the host's definition block. This overrides the default group from the filename. Currently only 2 meta comments are supported: `GG:GROUP` and `GG:DESCRIPTION`. Here is an example:
 
 ```
 Host SOME_HOST_ALIAS
@@ -96,7 +106,7 @@ See more about groups in [this document](GROUPS.md).
 
 AI says that there are over 100 supported configuration options in ssh_config. The UI which could support all these options would look rather complex. If you want to change hosts loaded from your ssh config, edit your ssh_config file directly using your favorite text editor and restart `goto`, to update the changes.
 
-## Embedded terminal (only version 1.7.0 and above) ##
+## Embedded terminal ##
 
 **Q: How do I copy text from an SSH session to the clipboard?**
 
@@ -109,8 +119,6 @@ gg -d embedded_terminal
 
 **Q: Can I run several SSH sessions at the same time?**
 
-_Since version 1.8.0_
-
 Yes, when the embedded terminal is enabled. Press `Ctrl+b` to show the host list beside the current session, pick another host and connect. The new session opens in a new tab and gets the focus.
 
 To switch between sessions:
@@ -120,3 +128,16 @@ To switch between sessions:
 * press `Ctrl+PageUp` to focus the previous session.
 
 Some terminal emulators (for example, the macOS Terminal) intercept `Ctrl+PageUp` and `Ctrl+PageDown`. If the keys do not work for you, click the title of a session instead.
+
+**Q: How can I change keyboard shortcuts?**
+
+Session shortcuts are stored in `keybindings.yaml` in the application home folder (where `state.yaml` and `hosts.yaml` are located). The file is created automatically on startup with the default values:
+
+```yaml
+keybindings:
+  session_next_tab: ctrl+pgdown
+  session_previous_tab: ctrl+pgup
+  session_toggle_sidebar: ctrl+b
+```
+
+Only these three session actions can be redefined; all other shortcuts are fixed. Edit the values in `keybindings.yaml` and restart the application to apply the changes. If a value is missing or empty, its default is used; if the file cannot be parsed, all shortcuts fall back to their defaults.
