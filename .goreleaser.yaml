@@ -2,6 +2,8 @@ version: 2
 
 # FAKE RUN:
 # You need at least goreleaser >= 2.20.2
+# go install github.com/goreleaser/goreleaser/v2@v2.20.2
+#
 # GORELEASER_CURRENT_TAG=v1.6.0 goreleaser release --clean --skip=publish,validate
 #
 # NORMAL RUN:
