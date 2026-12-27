@@ -34,38 +34,38 @@ Devs and Production Support folks will have their own ssh_config files, which wi
 # They're not interested in accessing other servers.
 
 Host MIDDLE_OFFICE.DEV1
-  # GG:GROUP: MIDDLE OFFICE DEV
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP MIDDLE OFFICE DEV
+  # GG:DESCRIPTION Location: NY
   User mo-developer
   HostName dev-host1.localdomain
 
 Host MIDDLE_OFFICE.DEV2
-  # GG:GROUP: MIDDLE OFFICE DEV
-  # GG:DESCRIPTION: Location: London
+  # GG:GROUP MIDDLE OFFICE DEV
+  # GG:DESCRIPTION Location: London
   User mo-developer
   HostName dev-host2.localdomain
 
 Host MIDDLE_OFFICE.QA1
-  # GG:GROUP: MIDDLE OFFICE DEV
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP MIDDLE OFFICE DEV
+  # GG:DESCRIPTION Location: NY
   User mo-developer
   HostName qa-host1.localdomain
 
 Host MIDDLE_OFFICE.QA2
-  # GG:GROUP: MIDDLE OFFICE DEV
-  # GG:DESCRIPTION: Location: London
+  # GG:GROUP MIDDLE OFFICE DEV
+  # GG:DESCRIPTION Location: London
   User mo-developer
   HostName qa-host2.localdomain
 
 Host MIDDLE_OFFICE.UAT1
-  # GG:GROUP: MIDDLE OFFICE DEV
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP MIDDLE OFFICE DEV
+  # GG:DESCRIPTION Location: NY
   User mo-developer
   HostName uat-host1.localdomain
 
 Host MIDDLE_OFFICE.UAT2
-  # GG:GROUP: MIDDLE OFFICE DEV
-  # GG:DESCRIPTION: Location: London
+  # GG:GROUP MIDDLE OFFICE DEV
+  # GG:DESCRIPTION Location: London
   User mo-developer
   HostName uat-host2.localdomain
 ```
@@ -79,18 +79,18 @@ Host FRONT_OFFICE.*
 	User fo-developer
 
 Host FRONT_OFFICE.DEV
-  # GG:GROUP: FRONT OFFICE DEV
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP FRONT OFFICE DEV
+  # GG:DESCRIPTION Location: NY
   HostName dev-host.localdomain
 
 Host FRONT_OFFICE.QA
-  # GG:GROUP: FRONT OFFICE DEV
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP FRONT OFFICE DEV
+  # GG:DESCRIPTION Location: NY
   HostName qa-host.localdomain
 
 Host FRONT_OFFICE.UAT
-  # GG:GROUP: FRONT OFFICE DEV
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP FRONT OFFICE DEV
+  # GG:DESCRIPTION Location: NY
   HostName uat-host.localdomain
 ```
 
@@ -103,25 +103,25 @@ Host PROD.CLUSTER.*
 	User prod-support
 
 Host PROD.CLUSTER.FRONT_OFFICE
-  # GG:GROUP: PRODUCTION SUPPORT
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP PRODUCTION SUPPORT
+  # GG:DESCRIPTION Location: NY
   HostName prod-host1.localdomain
 
 Host PROD.CLUSTER.MIDDLE_OFFICE
-  # GG:GROUP: PRODUCTION SUPPORT
-  # GG:DESCRIPTION: Location: London
+  # GG:GROUP PRODUCTION SUPPORT
+  # GG:DESCRIPTION Location: London
   HostName prod-host2.localdomain
 
 Host PROD.CLUSTER.FRONT_OFFICE_LOG
-  # GG:GROUP: PRODUCTION SUPPORT
-  # GG:DESCRIPTION: Location: NY
+  # GG:GROUP PRODUCTION SUPPORT
+  # GG:DESCRIPTION Location: NY
   RequestTTY yes
   RemoteCommand less ${HOME}/service1/service.log
   HostName prod-host1.localdomain
 
 Host PROD.CLUSTER.MIDDLE_OFFICE_LOG
-  # GG:GROUP: PRODUCTION SUPPORT
-  # GG:DESCRIPTION: Location: London
+  # GG:GROUP PRODUCTION SUPPORT
+  # GG:DESCRIPTION Location: London
   RequestTTY yes
   RemoteCommand less ${HOME}/service2/service.log
   HostName prod-host2.localdomain
@@ -146,4 +146,4 @@ To set ssh_config URL permanently, please use --set-ssh-config-path parameter.
 gg --set-ssh-config-path "https://raw.githubusercontent.com/grafviktor/goto/refs/heads/develop/docs/example/root_config"
 ```
 
-The limitation of this approach is that GOTO cannot edit host entries loaded from remote ssh_config files. If you need to adjust hostnames before connecting or create new entries on the fly, please consider using YAML storage which is described in the project's [README](../README.md#41-yaml-storage-location-and-structure) file.
+The limitation of using ssh_config storage (local or remote) is that GOTO cannot edit host entries loaded from ssh_config files. If you need to adjust hostnames before connecting or create new entries on the fly, please consider using YAML storage which is described in the project's [README](../README.md#41-yaml-storage-location-and-structure) file.

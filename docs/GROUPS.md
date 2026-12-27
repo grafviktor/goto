@@ -71,8 +71,8 @@ To assign a different group, edit the ssh_config file with your favorite text ed
 
     ```
     Host Demeter
-        # GG:GROUP: Development
-        # GG:DESCRIPTION: Development server for Demeter project
+        # GG:GROUP Development
+        # GG:DESCRIPTION Development server for Demeter project
         HostName server-dev.your-company.domain
     ```
 

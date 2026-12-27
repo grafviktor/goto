@@ -38,9 +38,9 @@ There are not. What the app does - it builds the list of hosts based on your ssh
 
 The app does not send or request anything from the network.
 
-**Q: I do not want to use binary builds you provided. How can build the app myself?**
+**Q: How can I build the app myself?**
 
-It's very easy. Make sure that `go` and `make` are installed in your system. Just clone the repo and and run `make build`. I also suggest you to read through the Makefile, it's well commented and self-explanatory.
+It's very easy. Make sure that `go` and `make` are installed in your system. Just clone the repo and run `make build`. I also suggest you to read through the Makefile, it's well commented and self-explanatory.
 
 **Q: Which library do you use in order to render UI components?**
 
@@ -98,7 +98,7 @@ Host SOME_HOST_ALIAS
   IdentityFile /home/user/.ssh/id_rsa_prod
 ```
 
-Once the application runs, you will find your host in group with name "Production" (press `z` to display the group list). The description will be "Shadow Prod machine".
+Once the application runs, you will find your host in group with name "Production" (press `z` to display the group list). The description will be "Shadow Prod Machine".
 
 See more about groups in [this document](GROUPS.md).
 
@@ -123,7 +123,7 @@ Yes, when the embedded terminal is enabled. Press `Ctrl+b` to show the host list
 
 To switch between sessions:
 
-* click the title of a session with the left mouse button;
+* click the title of a session with the left mouse button (enable mouse support first with `gg -e mouse`);
 * press `Ctrl+PageDown` to focus the next session;
 * press `Ctrl+PageUp` to focus the previous session.
 
