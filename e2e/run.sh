@@ -68,7 +68,7 @@ function check_expected() {
 
     # state file should always exist, so we check it first.
     local state_file_expected="expected/${filename_without_extension}_state.yaml"
-    diff "${state_file}" "${state_file_expected}"
+    diff "${state_file_expected}" "${state_file}"
     if [ "$?" -eq 0 ]; then
         printf "${MSG_OK} %s\n" "${state_file_expected}"
     else
@@ -79,7 +79,7 @@ function check_expected() {
     local hosts_file_expected="expected/${filename_without_extension}_hosts.yaml"
     # Check if hosts file exists in "expected" folder, the run diff.
     if [ -f "${hosts_file_expected}" ]; then
-        diff "${hosts_file}" "${hosts_file_expected}"
+        diff "${hosts_file_expected}" "${hosts_file}"
         if [ "$?" -eq 0 ]; then
             printf "${MSG_OK} %s\n" "${hosts_file_expected}"
         else
@@ -124,20 +124,20 @@ function print_app_log() {
     cat "${TMP_HOME}"/state.yaml
 
     if [ -f "expected/${filename_without_extension}_state.yaml" ]; then
-        printf "\n  ${RED_COLOR}-===== Application state diff =====-${NO_COLOR}\n"
-        diff "${TMP_HOME}"/state.yaml "expected/${filename_without_extension}_state.yaml"
+        printf "\n  ${RED_COLOR}-===== Application state diff (expected comes first) =====-${NO_COLOR}\n"
+        diff "expected/${filename_without_extension}_state.yaml" "${TMP_HOME}"/state.yaml
     fi
 
     if [ -f "expected/${filename_without_extension}_hosts.yaml" ]; then
-        printf "\n  ${RED_COLOR}-===== Application hosts diff =====-${NO_COLOR}\n"
-        diff "${TMP_HOME}"/hosts.yaml "expected/${filename_without_extension}_hosts.yaml"
+        printf "\n  ${RED_COLOR}-===== Application hosts diff (expected comes first) =====-${NO_COLOR}\n"
+        diff "expected/${filename_without_extension}_hosts.yaml" "${TMP_HOME}"/hosts.yaml
     fi
 
     printf "\n  ${RED_COLOR}Failed: ${test_name}\n\n"
 }
 
 function cleanup() {
-    rm -rf out.gif "${TMP_HOME:?}"/*
+    rm -rf out.gif "${TMP_HOME:?}"/* # "${TMP_HOME:?}" = must fail if $TMP_HOME is unset
 }
 
 for file in *.tape; do

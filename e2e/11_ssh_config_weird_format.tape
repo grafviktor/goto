@@ -3,8 +3,10 @@ Type "gg -f temp -s temp/ssh_config"
 Enter
 Sleep 100ms
 
+# There will be 3 groups: "~All~", "mock_ssh_config", and "ssh_config".
 # Change group from "all" to "ssh_config"
 Type z
+Down
 Down
 Enter
 Sleep 100ms

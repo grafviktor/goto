@@ -120,12 +120,12 @@ func (p *Parser) hostValid() bool {
 	return true
 }
 
-const putSSHConfigHostsIntoGroupName = "ssh_config"
+const parentSSHConfigGroupName = "ssh_config"
 
 func (p *Parser) setDefaults() {
 	for i, host := range p.foundHosts {
 		if utils.StringEmpty(&host.Group) {
-			p.foundHosts[i].Group = putSSHConfigHostsIntoGroupName
+			p.foundHosts[i].Group = parentSSHConfigGroupName
 		}
 
 		// In ssh_config, it is valid to define a host without an address.
