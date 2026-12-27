@@ -109,6 +109,8 @@ gg -d embedded_terminal
 
 **Q: Can I run several SSH sessions at the same time?**
 
+_Since version 1.8.0_
+
 Yes, when the embedded terminal is enabled. Press `Ctrl+b` to show the host list beside the current session, pick another host and connect. The new session opens in a new tab and gets the focus.
 
 To switch between sessions:

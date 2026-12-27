@@ -123,6 +123,8 @@ Find more demos and uses cases [here](demo/README.md).
 
 ### 3.3. Multiple SSH session ###
 
+_Since version 1.8.0_
+
 When the embedded terminal is enabled (`gg -e embedded_terminal`), you can run several SSH sessions at the same time and switch between them. See the [F.A.Q.](docs/FAQ.md) for more details.
 
 ## 4. File storage structure ##
