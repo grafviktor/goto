@@ -127,7 +127,7 @@ To switch between sessions:
 * press `Ctrl+PageDown` to focus the next session;
 * press `Ctrl+PageUp` to focus the previous session.
 
-Some terminal emulators (for example, the macOS Terminal) intercept `Ctrl+PageUp` and `Ctrl+PageDown`. If the keys do not work for you, click the title of a session instead.
+Some terminal emulators (for example, the macOS Terminal) intercept `Ctrl+PageUp` and `Ctrl+PageDown`.
 
 **Q: How can I change keyboard shortcuts?**
 
