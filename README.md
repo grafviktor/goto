@@ -121,7 +121,7 @@ Find more demos and uses cases [here](demo/README.md).
 * `GG_LOG_LEVEL` - set log verbosity level. Only `info`(default) or `debug` values are currently supported.
 * `GG_SSH_CONFIG_FILE_PATH` - define an alternative per-user SSH configuration file path.
 
-### 3.3. Multiple SSH session ###
+### 3.3. Multiple SSH sessions ###
 
 When the embedded terminal is enabled (`gg -e embedded_terminal`), you can run several SSH sessions at the same time and switch between them. See the [F.A.Q.](docs/FAQ.md) for more details.
 
