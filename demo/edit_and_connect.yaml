@@ -5,5 +5,4 @@
 - host:
     title: microsoft.com
     description: Server 2
-    address: microsoft.com
-    username: satya
+    address: 127.0.0.1

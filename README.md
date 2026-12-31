@@ -67,13 +67,11 @@ Find more information about hosts grouping [here](docs/GROUPS.md). The video rep
 
 ![Shows how to switch between hosts groups](demo/switch_between_groups.gif)
 
-### 2.3. Edit your entries and connect to remote boxes ###
+### 2.3. Connect to multiple machines at once ###
 
-Adjust hostname before connecting to it.
+Use hotkeys (or mouse if enabled) to switch between opened sessions.
 
-![Shows how to open ssh session using goto](demo/edit_and_connect.gif)
-
-_Note: you can only edit hosts loaded from yaml storage. Please see section 4._
+![Shows how to open multiple ssh sessions using goto](demo/edit_and_connect.gif)
 
 Find more demos and uses cases [here](demo/README.md).
 

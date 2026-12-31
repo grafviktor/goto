@@ -14,9 +14,7 @@ Sleep 300ms
 Enter
 Sleep 1500ms
 
-# Open groups
-Type "z"
-Sleep 100ms
+# Select second group (the next one after ~all~)
 Down
 Sleep 500ms
 Enter

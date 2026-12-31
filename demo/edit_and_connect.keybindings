@@ -1,0 +1,4 @@
+keybindings:
+  session_next_tab: ctrl+n
+  session_previous_tab: ctrl+p
+  session_toggle_sidebar: ctrl+b

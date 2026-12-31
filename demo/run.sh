@@ -9,7 +9,7 @@ export GG_HOME=.
 export GG_LOG_LEVEL=debug
 
 function cleanup() {
-    rm -rf hosts.yaml state.yaml app.log .ssh themes 2>/dev/null
+    rm -rf hosts.yaml state.yaml app.log keybindings.yaml .ssh themes 2>/dev/null
 }
 
 cleanup
@@ -17,6 +17,9 @@ for file in *.tape; do
     basename=${file%.*}
     if [ -f "${basename}.yaml" ]; then
         cp "${basename}.yaml" hosts.yaml
+    fi
+    if [ -f "${basename}.keybindings" ]; then
+      cp "${basename}.keybindings" keybindings.yaml
     fi
     if [ -f "${basename}.config" ]; then
       mkdir .ssh
