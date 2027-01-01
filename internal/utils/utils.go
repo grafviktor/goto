@@ -229,27 +229,30 @@ func SSHConfigDefaultFilePath() (string, error) {
 func splitArguments(cmd string) []string {
 	args := make([]string, 0)
 	inQuotes := false
-	commandLength := len(cmd)
+	tokenStarted := false
 
 	var arg string
-	for charIndex, ch := range cmd {
+	for _, ch := range cmd {
 		isQuoteCharacter := ch == '"' || ch == '\''
 		isSpaceCharacter := ch == ' '
 
 		switch {
 		case isSpaceCharacter && !inQuotes:
-			args = append(args, arg)
-			arg = ""
+			if tokenStarted {
+				args = append(args, arg)
+				arg = ""
+				tokenStarted = false
+			}
 		case isQuoteCharacter:
 			inQuotes = !inQuotes
+			tokenStarted = true
 		default:
 			arg += string(ch)
+			tokenStarted = true
 		}
-
-		isLastCharacter := charIndex == commandLength-1
-		if isLastCharacter {
-			args = append(args, arg)
-		}
+	}
+	if tokenStarted {
+		args = append(args, arg)
 	}
 
 	return args
